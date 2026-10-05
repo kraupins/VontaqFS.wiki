@@ -1,5 +1,7 @@
 # Security Model / Модель безопасности
 
+## EN
+
 VontaqFS is designed around a narrow local boundary rather than arbitrary filesystem access.
 
 ## Application isolation
@@ -39,3 +41,47 @@ Portable storage backup intentionally excludes pairing credentials. Restoring us
 - use CAS/ETag options for concurrent state;
 - use snapshots before destructive migrations;
 - surface user-visible permission/revocation events rather than hiding them.
+
+---
+
+## RU
+
+VontaqFS спроектирован вокруг узкой локальной trust boundary, а не произвольного доступа к файловой системе.
+
+## Изоляция приложений
+
+Pairing и storage имеют scope application identity. Интеграция должна использовать стабильный `externalId`; разные приложения по умолчанию не делят pairing credentials и application-owned spaces.
+
+## Identity loopback runtime
+
+SDK не доверяет HTTP-сервису только потому, что он отвечает на localhost. Discovery включает runtime identity verification и protocol checks до повторного использования сохранённых credentials.
+
+## Pairing credentials
+
+Client-local `stateStore` хранит SDK pairing state. VontaqFS хранит verification material и не раскрывает plaintext pairing secrets через diagnostics/backups.
+
+Отозванный pairing возвращает `AUTH_REVOKED` и немедленно прекращает активный runtime access.
+
+## Нет произвольных путей ОС
+
+Обычные SDK-вызовы используют логические VontaqFS paths. Native filesystem interaction проходит через user selection и opaque directory grant IDs.
+
+Интеграциям нельзя строить скрытые API на абсолютных Windows/macOS paths для обхода grant model.
+
+## Opaque bytes
+
+Binary/custom payload можно пометить `opaque`. VontaqFS сохраняет bytes без изменения; format metadata — presentation metadata и не даёт разрешения на парсинг произвольного содержимого.
+
+## Граница backup/security
+
+Portable storage backup намеренно исключает pairing credentials. Restore пользовательских данных не должен молча восстанавливать application trust.
+
+## Рекомендации интеграциям
+
+- хранить `stateStore` приватно внутри приложения;
+- использовать стабильные application IDs;
+- feature-detect optional capabilities;
+- валидировать данные перед десериализацией application-defined formats;
+- использовать CAS/ETag для конкурентного состояния;
+- создавать snapshots перед destructive migrations;
+- явно показывать пользователю permission/revocation события, а не скрывать их.

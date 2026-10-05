@@ -1,5 +1,7 @@
 # Connection and Pairing / Подключение и pairing
 
+## EN
+
 ## `VontaqFS.connect()`
 
 ```ts
@@ -78,3 +80,86 @@ interface VontaqFSTransport {
 ```
 
 The transport must preserve request method, URL, headers, body, timeout semantics, and binary/text response behavior. Use the default `FetchTransport` unless the host environment requires an adapter.
+
+---
+
+## RU
+
+## `VontaqFS.connect()`
+
+```ts
+const client = await VontaqFS.connect({
+  application,
+  stateStore,
+  onPairingRequired,
+});
+```
+
+Обязательные поля:
+
+- `application: ClientIdentity`
+- `stateStore: ClientStateStore`
+
+Необязательные поля:
+
+- `developmentEndpoint` — override endpoint только для development/test;
+- `transport` — пользовательский `VontaqFSTransport`;
+- `pairingPollIntervalMs`;
+- `pairingTimeoutMs`;
+- `requestTimeoutMs`;
+- `retryCount`;
+- `materializationLimitBytes`;
+- `onPairingRequired`.
+
+Опубликованные интеграции должны использовать официальный discovery, а не `developmentEndpoint`.
+
+## Identity клиента
+
+```ts
+interface ClientIdentity {
+  kind: 'figma-plugin' | 'figma-widget' | 'other-supported-client';
+  externalId: string;
+  displayName: string;
+}
+```
+
+`externalId` должен быть стабильным для одного приложения. Его изменение создаёт новую application identity VontaqFS, а значит отдельные pairing и data boundaries.
+
+## Жизненный цикл pairing
+
+При первом подключении:
+
+1. SDK находит совместимые официальные runtime endpoints.
+2. SDK проверяет identity runtime.
+3. Runtime создаёт pairing request.
+4. `onPairingRequired` получает `{ pairingId, expiresAtMs, application }`.
+5. Пользователь разрешает или отклоняет доступ в VontaqFS Desktop.
+6. SDK сохраняет approved pairing credential в `stateStore`.
+7. SDK автоматически создаёт короткоживущие runtime sessions.
+
+Если pairing отозван, SDK возвращает `AUTH_REVOKED`. Интеграция должна показать пользователю повторное подтверждение, а не молча удалять trust state или бесконечно ретраить запрос.
+
+## Runtime discovery
+
+Официальные endpoints экспортируются как `VONTAQ_FS_ENDPOINTS` и сейчас соответствуют loopback-портам `47833`–`47836`. SDK сам выполняет deterministic fallback и identity verification; клиентам не нужно реализовывать собственный port scan.
+
+## Status и capabilities
+
+```ts
+const status = await client.status();
+const capabilities = await client.capabilities();
+```
+
+`RuntimeStatus` содержит runtime version, protocol range, storage format version, status и raw capability IDs.
+
+## Пользовательский transport
+
+Среды без глобального `fetch()` могут передать `VontaqFSTransport`:
+
+```ts
+interface VontaqFSTransport {
+  request(request: VontaqFSHttpRequest): Promise<VontaqFSHttpResponse>;
+}
+```
+
+Transport обязан сохранять method, URL, headers, body, timeout semantics и binary/text response behavior. Используйте стандартный `FetchTransport`, если host environment не требует адаптер.

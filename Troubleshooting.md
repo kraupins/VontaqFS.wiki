@@ -1,5 +1,7 @@
 # Troubleshooting / Диагностика интеграции
 
+## EN
+
 ## “VontaqFS is not reachable”
 
 1. Confirm VontaqFS Desktop is installed and running.
@@ -40,3 +42,48 @@ VontaqFS stores arbitrary bytes and format metadata independently. Verify that t
 ## Need a feature not present on an older runtime
 
 Call `client.capabilities()` and degrade explicitly. Do not infer availability solely from version strings.
+
+---
+
+## RU
+
+## «VontaqFS недоступен»
+
+1. Убедитесь, что VontaqFS Desktop установлен и запущен.
+2. Не hard-code только порт 47833 — используйте SDK discovery.
+3. Не используйте `developmentEndpoint` в published integrations.
+4. При необходимости отличайте `RUNTIME_STARTING` от постоянной ошибки.
+
+## Pairing появляется каждый запуск
+
+Интеграция должна передавать persistent `ClientStateStore`. Если state хранится только в памяти, pairing исчезнет после restart.
+
+Для Figma используйте `createFigmaConnectOptions()`, чтобы pairing state сохранялся в `figma.clientStorage`.
+
+## `AUTH_REVOKED`
+
+Пользователь отозвал доступ приложения. Покажите re-approval flow. Не превращайте это в обработку `AUTH_INVALID` и не удаляйте unrelated application data.
+
+## `MATERIALIZATION_LIMIT`
+
+High-level read потребовал бы слишком много памяти. Перейдите на `createReader()` и обрабатывайте chunks постепенно.
+
+## Export destination перестал работать
+
+Проверьте `client.destinations.list()`. Статусы `revoked`, `permission-lost`, `missing`, `read-only`, `needs-user-action` требуют user-visible recovery/reselection flow.
+
+## Watch пропустил изменения
+
+При `overflow-resync-required` полностью перечитайте relevant logical state и затем продолжайте watch.
+
+## Конфликт конкурентных writers
+
+Получите актуальные `etag`/`version`, merge application state при необходимости и повторите операцию с обновлёнными `ifMatch`/`ifVersion`.
+
+## Custom binary неожиданно изменился
+
+VontaqFS хранит arbitrary bytes отдельно от format metadata. Проверьте собственный encoder/decoder приложения. Для application-specific binary при необходимости задайте `opaque: true`.
+
+## Нужна функция, которой нет в старом runtime
+
+Вызовите `client.capabilities()` и явно degrade behavior. Не определяйте поддержку только по строке версии.

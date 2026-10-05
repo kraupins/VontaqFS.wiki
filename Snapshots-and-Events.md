@@ -1,5 +1,7 @@
 # Snapshots and Events / Snapshots и события
 
+## EN
+
 ## Snapshots
 
 Every `VontaqFSSpace` exposes `space.snapshots`.
@@ -51,3 +53,59 @@ unsubscribe();
 Runtime event types include file changes, KV changes, permission/storage changes, runtime shutdown, and `overflow-resync-required`.
 
 After overflow or sequence reset, the integration must re-read the relevant state; it must not assume the missed event list can be reconstructed locally.
+
+---
+
+## RU
+
+## Snapshots
+
+Каждый `VontaqFSSpace` предоставляет `space.snapshots`.
+
+```ts
+const snapshot = await space.snapshots.create('Before migration', {
+  progress: { presentation: 'vontaqfs' },
+});
+
+const all = await space.snapshots.list();
+const one = await space.snapshots.get(snapshot.id);
+
+await space.snapshots.restore(snapshot.id, {
+  progress: { presentation: 'vontaqfs' },
+});
+
+await space.snapshots.delete(snapshot.id);
+```
+
+Snapshots имеют scope одного space. `SnapshotRestoreReport` сообщает restored files/bytes/KV entries и restore guarantee.
+
+Snapshot полезен перед миграциями, destructive transformations или массовыми пользовательскими изменениями.
+
+## Watch
+
+```ts
+const unsubscribe = await space.watch('/project', async event => {
+  switch (event.eventType) {
+    case 'file-created':
+    case 'file-changed':
+    case 'file-deleted':
+    case 'file-moved':
+      refreshProjectState();
+      break;
+    case 'overflow-resync-required':
+      await reloadEverythingRelevant();
+      break;
+  }
+}, {
+  onError(error) {
+    console.error(error.code, error.message);
+  },
+});
+
+// later
+unsubscribe();
+```
+
+Runtime events включают file changes, KV changes, permission/storage changes, runtime shutdown и `overflow-resync-required`.
+
+После overflow или sequence reset интеграция должна заново прочитать нужное состояние; нельзя предполагать, что пропущенные events можно восстановить локально.
