@@ -94,9 +94,15 @@ await client.defaultSpace.export(
 await client.defaultSpace.export('/generated/site', {
   mode: 'directory',
   destinationId: destination.id,
-  conflict: 'ask',
+  conflict: 'update-changed',
+  bookkeeping: 'internal',
+  prune: 'tracked',
+  trackingKey: 'generated-site',
+  directoryLayout: 'contents',
 });
 ```
+
+`internal` bookkeeping keeps VontaqFS technical tracking files out of the selected folder. `tracked` prune removes only stale files that VontaqFS previously wrote and that the user has not modified.
 
 ## 6. Export ZIP
 
@@ -237,9 +243,15 @@ await client.defaultSpace.export(
 await client.defaultSpace.export('/generated/site', {
   mode: 'directory',
   destinationId: destination.id,
-  conflict: 'ask',
+  conflict: 'update-changed',
+  bookkeeping: 'internal',
+  prune: 'tracked',
+  trackingKey: 'generated-site',
+  directoryLayout: 'contents',
 });
 ```
+
+`internal` bookkeeping не оставляет technical tracking files VontaqFS в выбранной папке. `tracked` prune удаляет только stale files, ранее записанные VontaqFS и не изменённые пользователем.
 
 ## 6. Экспорт ZIP
 

@@ -56,6 +56,19 @@ On first connection:
 
 If a pairing is revoked, the SDK exposes `AUTH_REVOKED`; integrations should ask the user to approve again instead of silently deleting trust state or repeatedly retrying.
 
+## Explicit pairing recovery
+
+```ts
+import { resetPairingState } from '@vontaq/fs';
+
+await resetPairingState(stateStore);
+const client = await VontaqFS.connect({ application, stateStore, onPairingRequired });
+```
+
+`resetPairingState(stateStore)` removes only the SDK-owned saved pairing credential. It preserves the client instance identity, application identity, spaces, grants, and application data. The next normal `connect()` follows the standard pairing approval flow.
+
+Do not call this automatically after a generic connection error. Pairing reset is an explicit user recovery action.
+
 ## Runtime discovery
 
 Official endpoints are exported as `VONTAQ_FS_ENDPOINTS` and currently correspond to loopback ports `47833` through `47836`. The SDK handles deterministic fallback and identity verification; clients should not implement their own port scan.
@@ -138,6 +151,19 @@ interface ClientIdentity {
 7. SDK автоматически создаёт короткоживущие runtime sessions.
 
 Если pairing отозван, SDK возвращает `AUTH_REVOKED`. Интеграция должна показать пользователю повторное подтверждение, а не молча удалять trust state или бесконечно ретраить запрос.
+
+## Явное восстановление pairing
+
+```ts
+import { resetPairingState } from '@vontaq/fs';
+
+await resetPairingState(stateStore);
+const client = await VontaqFS.connect({ application, stateStore, onPairingRequired });
+```
+
+`resetPairingState(stateStore)` удаляет только сохранённый SDK pairing credential. Client instance identity, application identity, spaces, grants и application data сохраняются. Следующий обычный `connect()` снова проходит стандартный approval flow.
+
+Не вызывайте reset автоматически после общей ошибки соединения. Это явное пользовательское действие восстановления.
 
 ## Runtime discovery
 

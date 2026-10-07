@@ -51,6 +51,7 @@ Methods:
 - `writeTree(entries, options?): Promise<WriteTreeReport>`
 - `export(source, options): Promise<NativeExportReport>`
 - `exportPreset(preset, options?): Promise<NativeExportReport>`
+- `clear(options?): Promise<SpaceClearReport>` — only `cache` / `temporary`; persistent spaces are rejected
 - `import(options): Promise<NativeImportReport>`
 - `watch(path, callback, options?): Promise<Unsubscribe>`
 - `close(): Promise<void>`
@@ -85,6 +86,7 @@ interface FileAPI {
   stat(path: string): Promise<FileInfo | null>;
   exists(path: string): Promise<boolean>;
   readFile(path: string, options?: FileReadOptions): Promise<Uint8Array>;
+  readMany(paths: readonly string[], options?: FileReadOptions): Promise<ReadManyReport>;
   writeFile(path: string, bytes: Uint8Array, options?: FileWriteOptions): Promise<FileInfo>;
   readText(path: string, options?: FileReadOptions): Promise<string>;
   writeText(path: string, value: string, options?: FileWriteOptions): Promise<FileInfo>;
@@ -106,6 +108,8 @@ Options:
 - `FileMoveOptions`: operation options + `overwrite`, `ifMatch`
 
 `FileMetadataInput`: `contentType?`, `formatId?`, `opaque?`.
+
+`ReadManyReport` contains per-path results: `{ path, ok: true, bytes, file }` or `{ path, ok: false, error }`, plus completed/failed/total byte counts. It is bounded by the exported `VONTAQ_FS_READ_MANY_*` constants and requires the `bulk-read` capability.
 
 `FileInfo`: `path`, `version`, `etag`, `size`, `updatedAtMs`, optional metadata fields.
 
@@ -142,7 +146,7 @@ interface DestinationAPI {
 }
 ```
 
-`CreateDestinationOptions`: optional `label`, optional `capability: 'read' | 'write' | 'read-write'`.
+`CreateDestinationOptions`: optional `label`, optional `capability: 'read' | 'write' | 'read-write'`, optional opaque `initialDestinationId`, optional `reuseInitialIfSame`. Picker cancellation is `USER_CANCELLED`.
 
 ## Export preset API
 
@@ -201,6 +205,10 @@ space.export(source: string | readonly string[], options: NativeExportOptions)
 - `conflict?: 'replace' | 'skip' | 'rename' | 'ask' | 'update-changed'`
 - `format?: 'zip'`
 - `archiveName?`
+- `bookkeeping?: 'destination' | 'internal'` (default `destination`)
+- `prune?: 'none' | 'tracked'` (default `none`)
+- `trackingKey?: string` (opaque application-owned tracking scope)
+- `directoryLayout?: 'preserve' | 'contents'` (default `preserve`)
 - operation progress/cancellation fields
 
 ## Native import
@@ -246,6 +254,8 @@ space.watch(path, callback, options?)
 
 ## Connection interfaces
 
+Top-level helper: `resetPairingState(stateStore): Promise<void>` — explicit removal of only the saved pairing credential; client/application identity and VontaqFS data are preserved.
+
 `ClientStateStore`: `get`, `set`, optional `delete`.
 
 `VontaqFSTransport`: `request(VontaqFSHttpRequest)`.
@@ -278,7 +288,7 @@ From `@vontaq/fs/figma`:
 
 ## Protocol/data types
 
-The main entry point re-exports protocol types/constants including `ClientIdentity`, `RuntimeStatus`, `SpaceInfo`, `FileInfo`, `KeyValueEntry`, format descriptors, native import/export reports, snapshot types, batch/writeTree types, runtime event types, stream wire types, and protocol/limit constants.
+The main entry point re-exports protocol types/constants including `ClientIdentity`, `RuntimeStatus`, `SpaceInfo`, `FileInfo`, `KeyValueEntry`, format descriptors, native import/export reports, `ReadManyReport`, `SpaceClearReport`, snapshot types, batch/writeTree types, runtime event types, stream wire types, capability IDs, and protocol/limit constants including `VONTAQ_FS_READ_MANY_MAX_ITEMS`, `VONTAQ_FS_READ_MANY_MAX_ITEM_BYTES`, and `VONTAQ_FS_READ_MANY_MAX_RESPONSE_BYTES`.
 
 ---
 
@@ -333,6 +343,7 @@ VontaqFS.connect(options: VontaqFSConnectOptions): Promise<VontaqFS>
 - `writeTree(entries, options?): Promise<WriteTreeReport>`
 - `export(source, options): Promise<NativeExportReport>`
 - `exportPreset(preset, options?): Promise<NativeExportReport>`
+- `clear(options?): Promise<SpaceClearReport>` — только `cache` / `temporary`; persistent spaces отклоняются
 - `import(options): Promise<NativeImportReport>`
 - `watch(path, callback, options?): Promise<Unsubscribe>`
 - `close(): Promise<void>`
@@ -367,6 +378,7 @@ interface FileAPI {
   stat(path: string): Promise<FileInfo | null>;
   exists(path: string): Promise<boolean>;
   readFile(path: string, options?: FileReadOptions): Promise<Uint8Array>;
+  readMany(paths: readonly string[], options?: FileReadOptions): Promise<ReadManyReport>;
   writeFile(path: string, bytes: Uint8Array, options?: FileWriteOptions): Promise<FileInfo>;
   readText(path: string, options?: FileReadOptions): Promise<string>;
   writeText(path: string, value: string, options?: FileWriteOptions): Promise<FileInfo>;
@@ -388,6 +400,8 @@ Options:
 - `FileMoveOptions`: operation options + `overwrite`, `ifMatch`
 
 `FileMetadataInput`: `contentType?`, `formatId?`, `opaque?`.
+
+`ReadManyReport` содержит отдельный результат для каждого path: `{ path, ok: true, bytes, file }` или `{ path, ok: false, error }`, а также completed/failed/total byte counts. API ограничен экспортируемыми `VONTAQ_FS_READ_MANY_*` constants и требует capability `bulk-read`.
 
 `FileInfo`: `path`, `version`, `etag`, `size`, `updatedAtMs` и optional metadata fields.
 
@@ -424,7 +438,7 @@ interface DestinationAPI {
 }
 ```
 
-`CreateDestinationOptions`: optional `label`, optional `capability: 'read' | 'write' | 'read-write'`.
+`CreateDestinationOptions`: optional `label`, optional `capability: 'read' | 'write' | 'read-write'`, optional opaque `initialDestinationId`, optional `reuseInitialIfSame`. Отмена picker возвращает `USER_CANCELLED`.
 
 ## Export preset API
 
@@ -483,6 +497,10 @@ space.export(source: string | readonly string[], options: NativeExportOptions)
 - `conflict?: 'replace' | 'skip' | 'rename' | 'ask' | 'update-changed'`
 - `format?: 'zip'`
 - `archiveName?`
+- `bookkeeping?: 'destination' | 'internal'` (default `destination`)
+- `prune?: 'none' | 'tracked'` (default `none`)
+- `trackingKey?: string` (opaque application-owned tracking scope)
+- `directoryLayout?: 'preserve' | 'contents'` (default `preserve`)
 - operation progress/cancellation fields
 
 ## Native import
@@ -528,6 +546,8 @@ space.watch(path, callback, options?)
 
 ## Connection interfaces
 
+Top-level helper: `resetPairingState(stateStore): Promise<void>` — явное удаление только сохранённого pairing credential; client/application identity и данные VontaqFS сохраняются.
+
 `ClientStateStore`: `get`, `set`, optional `delete`.
 
 `VontaqFSTransport`: `request(VontaqFSHttpRequest)`.
@@ -560,4 +580,4 @@ space.watch(path, callback, options?)
 
 ## Protocol/data types
 
-Основной entry point re-export'ит protocol types/constants, включая `ClientIdentity`, `RuntimeStatus`, `SpaceInfo`, `FileInfo`, `KeyValueEntry`, format descriptors, native import/export reports, snapshot types, batch/writeTree types, runtime event types, stream wire types и protocol/limit constants.
+Основной entry point re-export'ит protocol types/constants, включая `ClientIdentity`, `RuntimeStatus`, `SpaceInfo`, `FileInfo`, `KeyValueEntry`, format descriptors, native import/export reports, `ReadManyReport`, `SpaceClearReport`, snapshot types, batch/writeTree types, runtime event types, stream wire types, capability IDs и protocol/limit constants, включая `VONTAQ_FS_READ_MANY_MAX_ITEMS`, `VONTAQ_FS_READ_MANY_MAX_ITEM_BYTES`, `VONTAQ_FS_READ_MANY_MAX_RESPONSE_BYTES`.

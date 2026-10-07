@@ -17,6 +17,7 @@ const exists = await client.files.exists('/notes/a.txt');
 - `stat(path)`
 - `exists(path)`
 - `readFile(path, options?)`
+- `readMany(paths, options?)`
 - `writeFile(path, bytes, options?)`
 - `readText(path, options?)`
 - `writeText(path, value, options?)`
@@ -27,6 +28,27 @@ const exists = await client.files.exists('/notes/a.txt');
 - `move(from, to, options?)`
 - `createReader(path, options?)`
 - `createWriter(path, options?)`
+
+## Bounded multi-file reads
+
+For workloads that already know a bounded list of small logical paths, use one capability-gated request:
+
+```ts
+const report = await space.files.readMany([
+  '/index/a.json',
+  '/index/b.json',
+], { signal });
+
+for (const item of report.results) {
+  if (item.ok) {
+    console.log(item.path, item.file.etag, item.bytes);
+  } else {
+    console.warn(item.path, item.error.code);
+  }
+}
+```
+
+Each path succeeds or fails independently. `readMany()` is intentionally limited to the direct-small-file class and is bounded by `VONTAQ_FS_READ_MANY_MAX_ITEMS`, `VONTAQ_FS_READ_MANY_MAX_ITEM_BYTES`, and `VONTAQ_FS_READ_MANY_MAX_RESPONSE_BYTES`. Use normal single-file/streaming APIs for larger files. Older runtimes without `bulk-read` return `CAPABILITY_UNAVAILABLE`.
 
 ## Conditional file mutations
 
@@ -98,6 +120,14 @@ List visible application spaces:
 const spaces = await client.listSpaces();
 ```
 
+### Clear disposable spaces
+
+```ts
+await cache.clear({ signal });
+```
+
+`space.clear()` is available only for `cache` and `temporary` spaces. It clears managed Files/KV state in that application-owned space. Calling it on a `persistent` space is rejected. Older runtimes without `space-clear` return `CAPABILITY_UNAVAILABLE`.
+
 ## Workspace helper
 
 ```ts
@@ -132,6 +162,7 @@ const exists = await client.files.exists('/notes/a.txt');
 - `stat(path)`
 - `exists(path)`
 - `readFile(path, options?)`
+- `readMany(paths, options?)`
 - `writeFile(path, bytes, options?)`
 - `readText(path, options?)`
 - `writeText(path, value, options?)`
@@ -142,6 +173,27 @@ const exists = await client.files.exists('/notes/a.txt');
 - `move(from, to, options?)`
 - `createReader(path, options?)`
 - `createWriter(path, options?)`
+
+## Bounded multi-file reads
+
+Если приложение заранее знает ограниченный список небольших logical paths, их можно прочитать одним capability-gated запросом:
+
+```ts
+const report = await space.files.readMany([
+  '/index/a.json',
+  '/index/b.json',
+], { signal });
+
+for (const item of report.results) {
+  if (item.ok) {
+    console.log(item.path, item.file.etag, item.bytes);
+  } else {
+    console.warn(item.path, item.error.code);
+  }
+}
+```
+
+Каждый path имеет отдельный success/failure result. `readMany()` предназначен только для direct-small-file class и ограничен `VONTAQ_FS_READ_MANY_MAX_ITEMS`, `VONTAQ_FS_READ_MANY_MAX_ITEM_BYTES`, `VONTAQ_FS_READ_MANY_MAX_RESPONSE_BYTES`. Для больших файлов используйте обычный single-file/streaming API. Старый runtime без `bulk-read` возвращает `CAPABILITY_UNAVAILABLE`.
 
 ## Условные изменения файлов
 
@@ -212,6 +264,14 @@ Storage categories:
 ```ts
 const spaces = await client.listSpaces();
 ```
+
+### Очистка disposable spaces
+
+```ts
+await cache.clear({ signal });
+```
+
+`space.clear()` разрешён только для `cache` и `temporary` spaces и очищает managed Files/KV state только в этом application-owned space. Для `persistent` вызов отклоняется. Старый runtime без `space-clear` возвращает `CAPABILITY_UNAVAILABLE`.
 
 ## Workspace helper
 

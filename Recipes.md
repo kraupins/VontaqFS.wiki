@@ -50,6 +50,10 @@ await generated.export('/site', {
   mode: 'directory',
   destinationId: destination.id,
   conflict: 'update-changed',
+  bookkeeping: 'internal',
+  prune: 'tracked',
+  trackingKey: 'generated-site',
+  directoryLayout: 'contents',
 });
 ```
 
@@ -180,6 +184,10 @@ await generated.export('/site', {
   mode: 'directory',
   destinationId: destination.id,
   conflict: 'update-changed',
+  bookkeeping: 'internal',
+  prune: 'tracked',
+  trackingKey: 'generated-site',
+  directoryLayout: 'contents',
 });
 ```
 

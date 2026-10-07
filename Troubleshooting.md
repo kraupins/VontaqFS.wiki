@@ -17,7 +17,7 @@ For Figma, use `createFigmaConnectOptions()` so pairing state is backed by `figm
 
 ## `AUTH_REVOKED`
 
-The user revoked the application. Surface a re-approval flow. Do not convert it into `AUTH_INVALID` handling or silently delete unrelated stored application data.
+The user revoked the application. Surface a re-approval flow. Do not convert it into `AUTH_INVALID` handling or silently delete unrelated stored application data. When the user explicitly chooses reconnect, call `resetPairingState(stateStore)` and then run the normal `VontaqFS.connect()` approval flow. Do not auto-reset pairing after generic connection failures.
 
 ## `MATERIALIZATION_LIMIT`
 
@@ -41,7 +41,23 @@ VontaqFS stores arbitrary bytes and format metadata independently. Verify that t
 
 ## Need a feature not present on an older runtime
 
-Call `client.capabilities()` and degrade explicitly. Do not infer availability solely from version strings.
+Call `client.capabilities()` and degrade explicitly. Do not infer availability solely from version strings. A 0.2-only optional call on an older compatible runtime reports `CAPABILITY_UNAVAILABLE`.
+
+## Export reports `DESTINATION_BUSY`
+
+Another native export currently owns the same canonical destination root. End or wait for that operation and retry the user action; do not run a second conflicting export concurrently.
+
+## Export reports `EXPORT_SOURCE_CHANGED`
+
+The bytes read during export no longer matched the source hash selected at the start of the operation. Regenerate/freeze the source and retry. VontaqFS does not replace the affected destination target on this error.
+
+## Export reports `OPERATION_LOST`
+
+A tracked operation started successfully but disappeared from runtime memory, typically after a runtime restart/loss. Treat the result as uncertain and do not automatically retry native export. Reconcile application state and let the user retry intentionally.
+
+## Picker returns `USER_CANCELLED`
+
+This is normal user cancellation, not a permission/runtime failure. End the current action without changing committed application state.
 
 ---
 
@@ -62,7 +78,7 @@ Call `client.capabilities()` and degrade explicitly. Do not infer availability s
 
 ## `AUTH_REVOKED`
 
-Пользователь отозвал доступ приложения. Покажите re-approval flow. Не превращайте это в обработку `AUTH_INVALID` и не удаляйте unrelated application data.
+Пользователь отозвал доступ приложения. Покажите re-approval flow. Не превращайте это в обработку `AUTH_INVALID` и не удаляйте unrelated application data. Когда пользователь явно выбирает reconnect, вызовите `resetPairingState(stateStore)`, затем обычный approval flow через `VontaqFS.connect()`. Не делайте pairing reset автоматически после общих connection errors.
 
 ## `MATERIALIZATION_LIMIT`
 
@@ -86,4 +102,20 @@ VontaqFS хранит arbitrary bytes отдельно от format metadata. П�
 
 ## Нужна функция, которой нет в старом runtime
 
-Вызовите `client.capabilities()` и явно degrade behavior. Не определяйте поддержку только по строке версии.
+Вызовите `client.capabilities()` и явно degrade behavior. Не определяйте поддержку только по строке версии. Новый optional call 0.2 на старом совместимом runtime возвращает `CAPABILITY_UNAVAILABLE`.
+
+## Export возвращает `DESTINATION_BUSY`
+
+Другой native export уже работает с тем же canonical destination root. Дождитесь/завершите ту операцию и повторите пользовательское действие; не запускайте конкурентный export в тот же destination.
+
+## Export возвращает `EXPORT_SOURCE_CHANGED`
+
+Прочитанные во время export bytes перестали совпадать с source hash, выбранным при старте операции. Заново подготовьте/freeze source и повторите. При этой ошибке VontaqFS не заменяет затронутый destination target.
+
+## Export возвращает `OPERATION_LOST`
+
+Tracked operation успешно стартовала, но исчезла из runtime memory, обычно после restart/loss runtime. Outcome считается uncertain: не повторяйте native export автоматически, сначала reconcile application state и предложите пользователю явный retry.
+
+## Picker возвращает `USER_CANCELLED`
+
+Это нормальная пользовательская отмена, а не permission/runtime failure. Завершите текущую action без изменения committed application state.

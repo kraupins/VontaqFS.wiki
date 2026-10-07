@@ -14,6 +14,8 @@ VontaqFS is a local-first desktop storage runtime for integrations that need per
 
 ## Public package
 
+Current public release: `@vontaq/fs@0.2.0` / VontaqFS Desktop `0.2.0`. Wire protocol and storage/registry format remain version `1`.
+
 ```bash
 npm install @vontaq/fs
 ```
@@ -54,6 +56,10 @@ The SDK exports the runtime protocol/storage limits and endpoint set, including:
 
 See [Capabilities and Limits](Capabilities-and-Limits) for behavior and limits.
 
+### 0.2 highlights
+
+VontaqFS 0.2 adds explicit pairing recovery, bounded multi-file reads, disposable-space clear, destination picker hints, internal native-export bookkeeping, safe tracked prune, directory-contents export, destination locking, source consistency verification, and operation-loss reporting. Existing 0.1 behavior remains the default unless a new 0.2 option is explicitly selected.
+
 ---
 
 ## RU
@@ -69,6 +75,8 @@ VontaqFS — локальный desktop-runtime хранения данных д
 - [Ошибки и диагностика](Errors-and-Troubleshooting) — стабильные error codes и способы восстановления.
 
 ## Публичный пакет
+
+Текущий публичный релиз: `@vontaq/fs@0.2.0` / VontaqFS Desktop `0.2.0`. Wire protocol и storage/registry format остаются версии `1`.
 
 ```bash
 npm install @vontaq/fs
@@ -109,3 +117,7 @@ SDK экспортирует protocol/storage limits и официальный e
 - `VONTAQ_FS_MAX_BATCH_PAYLOAD_BYTES`
 
 Поведение и ограничения подробно описаны в [Capabilities and Limits](Capabilities-and-Limits).
+
+### Что нового в 0.2
+
+VontaqFS 0.2 добавляет явное восстановление pairing, bounded multi-file reads, очистку disposable spaces, picker hints, internal bookkeeping для native export, безопасный tracked prune, export содержимого директории, destination locking, проверку source consistency и отдельную ошибку потери tracked operation. Поведение 0.1 остаётся значением по умолчанию, пока приложение явно не включает новые 0.2 options.
