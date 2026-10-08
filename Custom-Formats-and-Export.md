@@ -149,134 +149,123 @@ Use `update-changed` for repeatable generated exports where unchanged files shou
 
 ---
 
+---
+
 ## RU
 
-Эта страница отвечает на частый вопрос: **«У приложения свой формат файла. Как правильно хранить и экспортировать его через VontaqFS?»**
+Эта страница отвечает на типичный вопрос интеграции: **«У приложения есть собственный формат файла. Как правильно хранить и экспортировать его через VontaqFS?»**
 
 ## 1. Зарегистрировать metadata формата
 
 ```ts
 await client.formats.register({
-  id: 'example-model',
-  extension: '.model',
-  displayName: 'Example Model',
-  contentType: 'application/x-example-model',
+  id: 'my-format',
+  extension: '.myfmt',
+  displayName: 'My Format',
+  contentType: 'application/x-my-format',
   opaque: true,
 });
 ```
 
-Format descriptor — presentation metadata в scope конкретного приложения. VontaqFS не парсит, не преобразует, не сжимает и не переинтерпретирует payload.
+Format descriptor — это presentation metadata в области конкретного приложения. VontaqFS не парсит, не преобразует, не сжимает и не переинтерпретирует payload.
 
-Доступные методы:
-
-```ts
-client.formats.register(descriptor)
-client.formats.list()
-client.formats.delete(id)
-```
+`opaque: true` прямо указывает, что содержимое принадлежит приложению и должно храниться как непрозрачные bytes.
 
 ## 2. Создать payload в коде приложения
 
-VontaqFS не навязывает serializer. Интеграция сама формирует bytes:
-
 ```ts
-const payload = encodeMyModel(project);
+const bytes = encodeMyFormat(model);
 
-await client.writeFile('/exports/project.model', payload, {
+await client.writeFile('/exports/model.myfmt', bytes, {
   metadata: {
-    formatId: 'example-model',
-    contentType: 'application/x-example-model',
+    formatId: 'my-format',
+    contentType: 'application/x-my-format',
     opaque: true,
   },
 });
 ```
 
-Рекомендуемая граница ответственности: **приложение владеет семантикой формата; VontaqFS отвечает за durable storage и безопасный transport**.
+Рекомендуемая граница ответственности: **приложение владеет семантикой формата; VontaqFS отвечает за надёжное хранение и безопасную передачу bytes**.
 
-## 3. Экспорт одного custom-файла в ОС
+## 3. Экспорт одного пользовательского файла в ОС
 
-One-off picker:
+Одноразовый picker:
 
 ```ts
-await client.defaultSpace.export('/exports/project.model', {
+await client.defaultSpace.export('/exports/model.myfmt', {
   mode: 'file',
   conflict: 'ask',
-  progress: { presentation: 'vontaqfs' },
 });
 ```
 
-Saved destination:
+Сохранённый destination:
 
 ```ts
 const destination = await client.destinations.create({
-  label: 'Project exports',
+  label: 'My exports',
   capability: 'write',
 });
 
-await client.defaultSpace.export('/exports/project.model', {
+await client.defaultSpace.export('/exports/model.myfmt', {
   mode: 'file',
-  destinationId: destination.id,
-  conflict: 'update-changed',
-});
-```
-
-Клиент получает только opaque `destinationId`, а не абсолютный путь к директории ОС.
-
-## 4. Экспорт нескольких сгенерированных файлов
-
-```ts
-await client.defaultSpace.writeTree(generatedFiles);
-
-await client.defaultSpace.export(
-  generatedFiles.map(file => file.path),
-  {
-    mode: 'files',
-    destinationId: destination.id,
-    conflict: 'update-changed',
-  },
-);
-```
-
-## 5. Экспорт директории
-
-```ts
-await client.defaultSpace.export('/generated/site', {
-  mode: 'directory',
-  destinationId: destination.id,
-  conflict: 'update-changed',
-  bookkeeping: 'internal',
-  prune: 'tracked',
-  trackingKey: 'generated-site',
-  directoryLayout: 'contents',
-});
-```
-
-`internal` bookkeeping не оставляет technical tracking files VontaqFS в выбранной папке. `tracked` prune удаляет только stale files, ранее записанные VontaqFS и не изменённые пользователем.
-
-## 6. Экспорт ZIP
-
-```ts
-await client.defaultSpace.export('/project', {
-  mode: 'archive',
-  format: 'zip',
-  archiveName: 'project-export.zip',
   destinationId: destination.id,
   conflict: 'replace',
 });
 ```
 
-ZIP — публичный archive export format, доступный в SDK на текущей версии.
+Интеграция получает opaque `destinationId`, а не абсолютный путь файловой системы ОС.
 
-## 7. Сохранить reusable export preset
+## 4. Экспорт нескольких сгенерированных файлов
+
+```ts
+await generated.writeTree(files);
+
+await generated.export(['/site/index.html', '/site/app.js'], {
+  mode: 'files',
+  destinationId: destination.id,
+  conflict: 'update-changed',
+});
+```
+
+Для больших наборов сначала используйте `writeTree()`, а затем native export. VontaqFS сам выбирает прямую или потоковую запись для каждого файла.
+
+## 5. Экспорт директории
+
+```ts
+await generated.export('/site', {
+  mode: 'directory',
+  destinationId: destination.id,
+  conflict: 'update-changed',
+  bookkeeping: 'internal',
+  prune: 'tracked',
+  trackingKey: 'site-main',
+  directoryLayout: 'contents',
+});
+```
+
+`bookkeeping: 'internal'` не оставляет технические tracking-файлы VontaqFS в выбранной пользователем папке. `prune: 'tracked'` удаляет только устаревшие файлы, ранее записанные VontaqFS и не изменённые пользователем.
+
+## 6. Экспорт ZIP
+
+```ts
+await generated.export('/site', {
+  mode: 'archive',
+  format: 'zip',
+  archiveName: 'site.zip',
+  destinationId: destination.id,
+  conflict: 'replace',
+});
+```
+
+## 7. Сохранить переиспользуемый export preset
 
 ```ts
 const preset = await client.exportPresets.save({
-  name: 'Export project ZIP',
+  name: 'Export My Format',
   destinationId: destination.id,
-  mode: 'archive',
-  conflict: 'update-changed',
-  sourcePath: '/project',
-  archiveFormat: 'zip',
+  mode: 'file',
+  sourcePath: '/exports/model.myfmt',
+  conflict: 'replace',
 });
 
 await client.defaultSpace.exportPreset(preset, {
@@ -284,14 +273,16 @@ await client.defaultSpace.exportPreset(preset, {
 });
 ```
 
-## Conflict policies
+Preset хранит конфигурацию экспорта приложения и может использоваться повторно из пользовательского интерфейса.
 
-Export поддерживает:
+## Политики конфликтов
 
-- `replace`
-- `skip`
-- `rename`
-- `ask`
-- `update-changed`
+Поддерживаются:
 
-Для повторяемого generated export обычно подходит `update-changed`: неизменённые файлы будут пропущены.
+- `replace` — заменить существующий target;
+- `skip` — пропустить конфликтующий target;
+- `rename` — выбрать свободное имя;
+- `ask` — передать решение пользователю;
+- `update-changed` — обновлять только изменившиеся targets при поддерживаемом export flow.
+
+Для authoritative directory export используйте tracked prune только с устойчивым `trackingKey`, принадлежащим приложению. Не используйте prune как общий способ очистки произвольной пользовательской папки.

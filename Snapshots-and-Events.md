@@ -56,9 +56,11 @@ After overflow or sequence reset, the integration must re-read the relevant stat
 
 ---
 
+---
+
 ## RU
 
-## Snapshots
+## Snapshots (снимки)
 
 Каждый `VontaqFSSpace` предоставляет `space.snapshots`.
 
@@ -77,9 +79,9 @@ await space.snapshots.restore(snapshot.id, {
 await space.snapshots.delete(snapshot.id);
 ```
 
-Snapshots имеют scope одного space. `SnapshotRestoreReport` сообщает restored files/bytes/KV entries и restore guarantee.
+Snapshots относятся к одному space. `SnapshotRestoreReport` сообщает количество восстановленных files/bytes/KV entries и guarantee восстановления.
 
-Snapshot полезен перед миграциями, destructive transformations или массовыми пользовательскими изменениями.
+Snapshot полезен перед миграциями, разрушительными преобразованиями или массовыми пользовательскими изменениями.
 
 ## Watch
 
@@ -102,10 +104,10 @@ const unsubscribe = await space.watch('/project', async event => {
   },
 });
 
-// later
+// позже
 unsubscribe();
 ```
 
-Runtime events включают file changes, KV changes, permission/storage changes, runtime shutdown и `overflow-resync-required`.
+Runtime events включают изменения файлов и KV, изменения permission/storage, shutdown runtime и `overflow-resync-required`.
 
-После overflow или sequence reset интеграция должна заново прочитать нужное состояние; нельзя предполагать, что пропущенные events можно восстановить локально.
+После overflow или sequence reset интеграция должна заново прочитать нужное состояние; нельзя предполагать, что список пропущенных events можно восстановить локально.

@@ -5,19 +5,56 @@
 ## “VontaqFS is not reachable”
 
 1. Confirm VontaqFS Desktop is installed and running.
-2. Do not hard-code only port 47833; use SDK discovery.
+2. Do not hard-code only port `47833`; use SDK discovery across the official endpoint set.
 3. Do not use `developmentEndpoint` in published integrations.
-4. Handle `RUNTIME_STARTING` separately from permanent failure when appropriate.
+4. Distinguish `RUNTIME_UNREACHABLE` from `TRANSPORT_ERROR`, `TRANSPORT_TIMEOUT`, and `RUNTIME_DISCONNECTED`.
+5. For Figma Plugin, confirm the manifest allows all four official loopback endpoints and the main↔UI host adapter is initialized before `VontaqFS.connect()`.
+
+## Figma Plugin connects in docs but not in the real plugin
+
+Use the full `@vontaq/fs/figma` integration:
+
+- `createFigmaMainHostAdapter()` in main;
+- `host.handleUiMessage()` from your existing `figma.ui.onmessage`;
+- `await host.ready()` before `VontaqFS.connect()`;
+- pass `host` to `createFigmaConnectOptions()`;
+- pass `host.secureRandom` to `bindFigmaDocument()`;
+- `handleVontaqFSFigmaUiMessage()` in the UI iframe;
+- call `host.close()` during shutdown.
+
+`createFigmaConnectOptions()` without a host adapter supplies identity/state storage, but is not the complete production transport setup for Figma Plugin main.
+
+## Figma reports parser/import syntax errors
+
+In scanner-constrained Figma bundles call the native-import method with bracket syntax:
+
+```ts
+await space["import"]({ /* options */ });
+```
+
+The normal `space.import(...)` API remains compatible outside that scanner constraint.
 
 ## Pairing keeps appearing
 
 The integration must provide a persistent `ClientStateStore`. If state is stored only in memory, pairing state disappears on restart.
 
-For Figma, use `createFigmaConnectOptions()` so pairing state is backed by `figma.clientStorage`.
+For Figma, `createFigmaConnectOptions()` stores pairing state in `figma.clientStorage`. Keep the same plugin/application identity between restarts.
 
 ## `AUTH_REVOKED`
 
-The user revoked the application. Surface a re-approval flow. Do not convert it into `AUTH_INVALID` handling or silently delete unrelated stored application data. When the user explicitly chooses reconnect, call `resetPairingState(stateStore)` and then run the normal `VontaqFS.connect()` approval flow. Do not auto-reset pairing after generic connection failures.
+The user revoked the application. Surface a re-approval flow. Do not convert it into `AUTH_INVALID` handling or silently delete unrelated application data. When the user explicitly chooses reconnect, call `resetPairingState(stateStore)` and then run the normal `VontaqFS.connect()` approval flow. Do not auto-reset pairing after generic connection/transport failures.
+
+## `TRANSPORT_ERROR` or `TRANSPORT_TIMEOUT`
+
+These codes do not prove that the runtime is absent. Preserve pairing state. Retry only according to the operation's safety/idempotency rules; do not convert every transport failure into `RUNTIME_UNREACHABLE`.
+
+If the client was already connected and the SDK confirms the runtime disappeared, it reports `RUNTIME_DISCONNECTED`.
+
+## Long write/analyze flow exceeds 10/60/90 seconds
+
+In `0.2.1`, authenticated operational requests have no arbitrary hard wall-clock deadline when `requestTimeoutMs` is omitted. Do not add application-level fixed-duration aborts merely because an operation is slow.
+
+`discoveryTimeoutMs` remains bounded because discovery must quickly test official endpoints. If you explicitly set `requestTimeoutMs`, you are opting into legacy hard-timeout behavior for operational requests.
 
 ## `MATERIALIZATION_LIMIT`
 
@@ -66,56 +103,93 @@ This is normal user cancellation, not a permission/runtime failure. End the curr
 ## «VontaqFS недоступен»
 
 1. Убедитесь, что VontaqFS Desktop установлен и запущен.
-2. Не hard-code только порт 47833 — используйте SDK discovery.
-3. Не используйте `developmentEndpoint` в published integrations.
-4. При необходимости отличайте `RUNTIME_STARTING` от постоянной ошибки.
+2. Не фиксируйте только порт `47833`; используйте SDK discovery по всему официальному набору endpoints.
+3. Не используйте `developmentEndpoint` в опубликованных интеграциях.
+4. Различайте `RUNTIME_UNREACHABLE`, `TRANSPORT_ERROR`, `TRANSPORT_TIMEOUT` и `RUNTIME_DISCONNECTED`.
+5. Для Figma Plugin проверьте, что manifest разрешает все четыре официальных loopback endpoints, а main↔UI host adapter инициализирован до `VontaqFS.connect()`.
 
-## Pairing появляется каждый запуск
+## Пример из документации работает, а реальный Figma Plugin — нет
 
-Интеграция должна передавать persistent `ClientStateStore`. Если state хранится только в памяти, pairing исчезнет после restart.
+Используйте полный flow `@vontaq/fs/figma`:
 
-Для Figma используйте `createFigmaConnectOptions()`, чтобы pairing state сохранялся в `figma.clientStorage`.
+- `createFigmaMainHostAdapter()` в main;
+- `host.handleUiMessage()` из вашего существующего `figma.ui.onmessage`;
+- `await host.ready()` до `VontaqFS.connect()`;
+- передайте `host` в `createFigmaConnectOptions()`;
+- передайте `host.secureRandom` в `bindFigmaDocument()`;
+- используйте `handleVontaqFSFigmaUiMessage()` в UI iframe;
+- при shutdown вызывайте `host.close()`.
+
+`createFigmaConnectOptions()` без host adapter предоставляет identity/state storage, но не является полной production-настройкой transport для Figma Plugin main.
+
+## Figma сообщает parser/import syntax error
+
+В scanner-constrained Figma bundle вызывайте native-import метод через bracket syntax:
+
+```ts
+await space["import"]({ /* options */ });
+```
+
+Обычный API `space.import(...)` остаётся совместимым вне этого ограничения scanner.
+
+## Pairing появляется после каждого запуска
+
+Интеграция должна передавать постоянный `ClientStateStore`. Если state хранится только в памяти, pairing state исчезнет после restart.
+
+Для Figma `createFigmaConnectOptions()` хранит pairing state в `figma.clientStorage`. Между запусками сохраняйте ту же plugin/application identity.
 
 ## `AUTH_REVOKED`
 
-Пользователь отозвал доступ приложения. Покажите re-approval flow. Не превращайте это в обработку `AUTH_INVALID` и не удаляйте unrelated application data. Когда пользователь явно выбирает reconnect, вызовите `resetPairingState(stateStore)`, затем обычный approval flow через `VontaqFS.connect()`. Не делайте pairing reset автоматически после общих connection errors.
+Пользователь отозвал доступ приложения. Покажите flow повторного подтверждения. Не превращайте ошибку в обработку `AUTH_INVALID` и не удаляйте несвязанные данные приложения. Когда пользователь явно выбирает reconnect, вызовите `resetPairingState(stateStore)`, затем обычный approval flow через `VontaqFS.connect()`. Не сбрасывайте pairing автоматически после общих connection/transport failures.
+
+## `TRANSPORT_ERROR` или `TRANSPORT_TIMEOUT`
+
+Эти коды не доказывают, что runtime отсутствует. Сохраняйте pairing state. Повторяйте операцию только в соответствии с её safety/idempotency contract; не превращайте любую transport failure в `RUNTIME_UNREACHABLE`.
+
+Если клиент уже был подключён и SDK подтверждает исчезновение runtime, возвращается `RUNTIME_DISCONNECTED`.
+
+## Долгая write/analyze операция превышает 10/60/90 секунд
+
+В `0.2.1` authenticated operational requests не имеют произвольного hard wall-clock deadline, если `requestTimeoutMs` не задан. Не добавляйте application-level fixed-duration abort только потому, что операция выполняется долго.
+
+`discoveryTimeoutMs` остаётся ограниченным, потому что discovery должен быстро проверять официальные endpoints. Если вы явно задаёте `requestTimeoutMs`, вы сознательно включаете legacy hard-timeout behavior для operational requests.
 
 ## `MATERIALIZATION_LIMIT`
 
-High-level read потребовал бы слишком много памяти. Перейдите на `createReader()` и обрабатывайте chunks постепенно.
+Высокоуровневое чтение потребовало бы слишком много памяти. Перейдите на `createReader()` и обрабатывайте chunks постепенно.
 
-## Export destination перестал работать
+## Destination для export больше не работает
 
-Проверьте `client.destinations.list()`. Статусы `revoked`, `permission-lost`, `missing`, `read-only`, `needs-user-action` требуют user-visible recovery/reselection flow.
+Проверьте `client.destinations.list()`. Статусы `revoked`, `permission-lost`, `missing`, `read-only`, `needs-user-action` требуют видимого пользователю flow восстановления или повторного выбора.
 
 ## Watch пропустил изменения
 
-При `overflow-resync-required` полностью перечитайте relevant logical state и затем продолжайте watch.
+При `overflow-resync-required` полностью перечитайте соответствующее логическое состояние и затем продолжайте watch.
 
-## Конфликт конкурентных writers
+## Конфликт конкурентной записи
 
-Получите актуальные `etag`/`version`, merge application state при необходимости и повторите операцию с обновлёнными `ifMatch`/`ifVersion`.
+Получите актуальные `etag`/`version`, при необходимости объедините состояние приложения и повторите операцию с обновлёнными `ifMatch`/`ifVersion`.
 
-## Custom binary неожиданно изменился
+## Пользовательский binary неожиданно изменился
 
-VontaqFS хранит arbitrary bytes отдельно от format metadata. Проверьте собственный encoder/decoder приложения. Для application-specific binary при необходимости задайте `opaque: true`.
+VontaqFS хранит произвольные bytes и format metadata независимо друг от друга. Проверьте собственный encoder/decoder приложения. Для application-specific binary при необходимости задайте `opaque: true`.
 
 ## Нужна функция, которой нет в старом runtime
 
-Вызовите `client.capabilities()` и явно degrade behavior. Не определяйте поддержку только по строке версии. Новый optional call 0.2 на старом совместимом runtime возвращает `CAPABILITY_UNAVAILABLE`.
+Вызовите `client.capabilities()` и явно предусмотрите деградацию. Не определяйте поддержку только по строке версии. Новый optional call 0.2 на старом совместимом runtime возвращает `CAPABILITY_UNAVAILABLE`.
 
 ## Export возвращает `DESTINATION_BUSY`
 
-Другой native export уже работает с тем же canonical destination root. Дождитесь/завершите ту операцию и повторите пользовательское действие; не запускайте конкурентный export в тот же destination.
+Другой native export уже работает с тем же canonical destination root. Дождитесь завершения той операции и повторите пользовательское действие; не запускайте второй конфликтующий export параллельно.
 
 ## Export возвращает `EXPORT_SOURCE_CHANGED`
 
-Прочитанные во время export bytes перестали совпадать с source hash, выбранным при старте операции. Заново подготовьте/freeze source и повторите. При этой ошибке VontaqFS не заменяет затронутый destination target.
+Прочитанные во время export bytes больше не совпадают с source hash, выбранным в начале операции. Заново подготовьте/freeze source и повторите. При этой ошибке VontaqFS не заменяет затронутый destination target.
 
 ## Export возвращает `OPERATION_LOST`
 
-Tracked operation успешно стартовала, но исчезла из runtime memory, обычно после restart/loss runtime. Outcome считается uncertain: не повторяйте native export автоматически, сначала reconcile application state и предложите пользователю явный retry.
+Tracked operation успешно стартовала, но исчезла из runtime memory, обычно после restart/loss runtime. Результат считается неопределённым: не повторяйте native export автоматически, сначала reconcile application state и предложите пользователю явный retry.
 
 ## Picker возвращает `USER_CANCELLED`
 
-Это нормальная пользовательская отмена, а не permission/runtime failure. Завершите текущую action без изменения committed application state.
+Это нормальная пользовательская отмена, а не permission/runtime failure. Завершите текущее действие без изменения уже committed application state.

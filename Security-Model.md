@@ -44,17 +44,19 @@ Portable storage backup intentionally excludes pairing credentials. Restoring us
 
 ---
 
+---
+
 ## RU
 
-VontaqFS спроектирован вокруг узкой локальной trust boundary, а не произвольного доступа к файловой системе.
+VontaqFS строится вокруг узкой локальной trust boundary, а не произвольного доступа к файловой системе.
 
 ## Изоляция приложений
 
 Pairing и storage имеют scope application identity. Интеграция должна использовать стабильный `externalId`; разные приложения по умолчанию не делят pairing credentials и application-owned spaces.
 
-## Identity loopback runtime
+## Проверка identity локального runtime
 
-SDK не доверяет HTTP-сервису только потому, что он отвечает на localhost. Discovery включает runtime identity verification и protocol checks до повторного использования сохранённых credentials.
+SDK не доверяет HTTP-сервису только потому, что тот отвечает на localhost. Discovery включает runtime identity verification и protocol checks до повторного использования сохранённых credentials.
 
 ## Pairing credentials
 
@@ -64,13 +66,13 @@ Client-local `stateStore` хранит SDK pairing state. VontaqFS хранит 
 
 ## Нет произвольных путей ОС
 
-Обычные SDK-вызовы используют логические VontaqFS paths. Native filesystem interaction проходит через user selection и opaque directory grant IDs.
+Обычные SDK-вызовы используют логические VontaqFS paths. Native filesystem interaction проходит через выбор пользователя и opaque directory grant IDs.
 
 Интеграциям нельзя строить скрытые API на абсолютных Windows/macOS paths для обхода grant model.
 
-## Opaque bytes
+## Непрозрачные bytes
 
-Binary/custom payload можно пометить `opaque`. VontaqFS сохраняет bytes без изменения; format metadata — presentation metadata и не даёт разрешения на парсинг произвольного содержимого.
+Binary/custom payload можно пометить `opaque`. VontaqFS сохраняет bytes без изменения; format metadata — presentation metadata и не даёт runtime разрешения интерпретировать произвольное содержимое.
 
 ## Граница backup/security
 
@@ -78,10 +80,12 @@ Portable storage backup намеренно исключает pairing credential
 
 ## Рекомендации интеграциям
 
-- хранить `stateStore` приватно внутри приложения;
+- хранить `stateStore` как приватное состояние приложения;
 - использовать стабильные application IDs;
-- feature-detect optional capabilities;
+- проверять optional capabilities через `capabilities()`;
 - валидировать данные перед десериализацией application-defined formats;
-- использовать CAS/ETag для конкурентного состояния;
+- использовать CAS/ETag options при конкурентной записи;
 - создавать snapshots перед destructive migrations;
-- явно показывать пользователю permission/revocation события, а не скрывать их.
+- показывать пользователю permission/revocation events, а не скрывать их;
+- не использовать `Math.random()` или timestamps как замену cryptographically secure random source;
+- не обходить SDK endpoint identity verification и pairing.

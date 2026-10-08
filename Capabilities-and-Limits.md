@@ -56,11 +56,20 @@ Optional features should be feature-detected rather than inferred from runtime v
 | `VONTAQ_FS_READ_MANY_MAX_ITEM_BYTES` | maximum per-item size for `readMany()` |
 | `VONTAQ_FS_READ_MANY_MAX_RESPONSE_BYTES` | maximum aggregate `readMany()` response bytes |
 
-At SDK v0.2.0 the file safety ceiling is 16 GiB, the default materialization ceiling is 64 MiB, batch count is 64, and batch payload ceiling is 512 KiB. Integrations should import the constants instead of duplicating the numeric values.
+At SDK `0.2.1`, the file safety ceiling is 16 GiB, the default materialization ceiling is 64 MiB, batch count is 64, and batch payload ceiling is 512 KiB. Integrations should import the constants instead of duplicating numeric values.
+
+## Connection timing limits
+
+`0.2.1` separates discovery and operational request timing:
+
+- `discoveryTimeoutMs` bounds discovery probes.
+- Watch/event long polling remains bounded by the event long-poll policy.
+- Authenticated operational requests have no arbitrary wall-clock hard deadline when `requestTimeoutMs` is omitted.
+- Explicit `requestTimeoutMs` retains legacy hard-timeout behavior for operational requests.
+
+Do not use the duration of a valid application operation as a substitute for liveness detection.
 
 ## Protocol compatibility
-
-Import:
 
 ```ts
 import {
@@ -72,23 +81,23 @@ import {
 
 The SDK performs compatibility checks during connection. A mismatched runtime surfaces `PROTOCOL_INCOMPATIBLE`.
 
-VontaqFS 0.2 keeps wire protocol version `1` and storage/registry format version `1`. Existing 0.1 SDK calls remain compatible with runtime 0.2. When SDK 0.2 is connected to an older compatible runtime, 0.2-only optional calls must be capability-detected and fail explicitly with `CAPABILITY_UNAVAILABLE` when unsupported.
+VontaqFS `0.2.1` keeps wire protocol version `1` and storage/registry format version `1`. Existing `0.1.x`/`0.2.0` persisted data remains compatible. When `0.2.x` SDK connects to an older compatible runtime, newer optional calls must be capability-detected and fail explicitly with `CAPABILITY_UNAVAILABLE` when unsupported.
 
 ---
 
 ## RU
 
-## Определение capabilities
+## Определение возможностей
 
 ```ts
 const c = await client.capabilities();
 
 if (c.snapshots) {
-  // snapshot API доступен
+  // Snapshot API доступен
 }
 ```
 
-`VontaqFSCapabilities` содержит:
+`VontaqFSCapabilities` предоставляет:
 
 - `files`
 - `kv`
@@ -114,27 +123,38 @@ if (c.snapshots) {
 - `directoryContentsExport`
 - `raw` — исходные runtime capability IDs
 
-Optional-функции нужно определять по capabilities, а не выводить из строки версии runtime.
+Опциональные возможности нужно проверять через `capabilities()`, а не выводить из строки версии runtime.
 
 ## Экспортируемые лимиты
 
-| Constant | Значение |
+| Константа | Значение |
 | --- | --- |
-| `VONTAQ_FS_DIRECT_PAYLOAD_TARGET_BYTES` | threshold выбора direct или streamed transfer |
-| `VONTAQ_FS_STREAM_CHUNK_BYTES` | обычный размер SDK stream chunk |
-| `VONTAQ_FS_STREAM_CHUNK_MAX_BYTES` | максимальный stream chunk |
-| `VONTAQ_FS_MATERIALIZATION_LIMIT_BYTES` | стандартный ceiling для high-level read materialization |
-| `VONTAQ_FS_MAX_FILE_BYTES` | safety ceiling размера файла |
-| `VONTAQ_FS_EVENT_LONG_POLL_MAX_MS` | максимальный event long-poll interval |
+| `VONTAQ_FS_DIRECT_PAYLOAD_TARGET_BYTES` | порог выбора прямой или потоковой передачи |
+| `VONTAQ_FS_STREAM_CHUNK_BYTES` | обычный размер stream chunk в SDK |
+| `VONTAQ_FS_STREAM_CHUNK_MAX_BYTES` | максимальный размер stream chunk |
+| `VONTAQ_FS_MATERIALIZATION_LIMIT_BYTES` | стандартный лимит materialization для высокоуровневого чтения |
+| `VONTAQ_FS_MAX_FILE_BYTES` | защитный лимит размера файла |
+| `VONTAQ_FS_EVENT_LONG_POLL_MAX_MS` | максимальный интервал event long-poll |
 | `VONTAQ_FS_MAX_BATCH_OPERATIONS` | максимум операций в одном batch |
 | `VONTAQ_FS_MAX_BATCH_PAYLOAD_BYTES` | максимум decoded write payload в одном batch |
-| `VONTAQ_FS_READ_MANY_MAX_ITEMS` | максимум paths в одном bounded `readMany()` request |
-| `VONTAQ_FS_READ_MANY_MAX_ITEM_BYTES` | максимум размера одного item для `readMany()` |
-| `VONTAQ_FS_READ_MANY_MAX_RESPONSE_BYTES` | максимум aggregate bytes ответа `readMany()` |
+| `VONTAQ_FS_READ_MANY_MAX_ITEMS` | максимум путей в одном bounded `readMany()` request |
+| `VONTAQ_FS_READ_MANY_MAX_ITEM_BYTES` | максимальный размер одного item для `readMany()` |
+| `VONTAQ_FS_READ_MANY_MAX_RESPONSE_BYTES` | максимальный суммарный размер response для `readMany()` |
 
-В SDK v0.2.0 file safety ceiling — 16 GiB, стандартный materialization ceiling — 64 MiB, максимум batch operations — 64, batch payload ceiling — 512 KiB. Интеграции должны импортировать константы, а не дублировать числа.
+В SDK `0.2.1` защитный лимит размера файла — 16 GiB, стандартный materialization ceiling — 64 MiB, максимум batch operations — 64, batch payload ceiling — 512 KiB. Интеграции должны импортировать константы, а не дублировать числовые значения.
 
-## Protocol compatibility
+## Лимиты времени подключения и запросов
+
+`0.2.1` разделяет discovery и operational request timing:
+
+- `discoveryTimeoutMs` ограничивает discovery probes.
+- Watch/event long polling остаётся ограниченным собственной политикой.
+- Authenticated operational requests не имеют произвольного wall-clock hard deadline, если `requestTimeoutMs` не задан.
+- Явно заданный `requestTimeoutMs` сохраняет legacy hard-timeout behavior для operational requests.
+
+Не используйте длительность корректной application operation как замену реальной liveness detection.
+
+## Совместимость protocol
 
 ```ts
 import {
@@ -144,6 +164,6 @@ import {
 } from '@vontaq/fs';
 ```
 
-SDK проверяет совместимость при подключении. Несовместимый runtime возвращает `PROTOCOL_INCOMPATIBLE`.
+SDK проверяет совместимость во время подключения. Несовместимый runtime возвращает `PROTOCOL_INCOMPATIBLE`.
 
-VontaqFS 0.2 сохраняет wire protocol `1` и storage/registry format `1`. Существующие вызовы SDK 0.1 совместимы с runtime 0.2. При подключении SDK 0.2 к старому совместимому runtime новые optional calls нужно проверять по capabilities; неподдерживаемый вызов явно возвращает `CAPABILITY_UNAVAILABLE`.
+VontaqFS `0.2.1` сохраняет wire protocol `1` и storage/registry format `1`. Persisted data версий `0.1.x`/`0.2.0` остаются совместимыми. Если SDK `0.2.x` подключается к старому совместимому runtime, новые опциональные вызовы нужно проверять через capabilities; неподдерживаемый вызов явно возвращает `CAPABILITY_UNAVAILABLE`.

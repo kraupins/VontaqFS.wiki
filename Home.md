@@ -4,17 +4,18 @@
 
 VontaqFS is a local-first desktop storage runtime for integrations that need persistent files, key/value state, large binary payloads, native import/export, snapshots, and user-controlled local storage without exposing arbitrary operating-system paths to the integration.
 
-## Start here / С чего начать
+## Start here
 
-- [Getting Started](Getting-Started) — install `@vontaq/fs`, connect, first read/write.
-- [Recipes](Recipes) — task-oriented examples: custom export, project workspace, large files, presets, safe overwrite.
-- [API Reference](API-Reference) — complete public SDK surface.
-- [Figma Integration](Figma-Integration) — plugin/widget identity, clientStorage, document binding, manifest network access.
+- [Getting Started](Getting-Started) — install `@vontaq/fs`, connect, and perform the first read/write.
+- [Connection and Pairing](Connection-and-Pairing) — application identity, pairing lifecycle, discovery, timeout/liveness rules.
+- [Figma Integration](Figma-Integration) — the supported Figma Plugin main↔UI host adapter, secure randomness, document binding, and manifest network access.
+- [Recipes](Recipes) — task-oriented examples: project workspaces, custom export, large files, presets, safe overwrite.
+- [API Reference](API-Reference) — public SDK surface for `@vontaq/fs` and `@vontaq/fs/figma`.
 - [Errors and Troubleshooting](Errors-and-Troubleshooting) — stable error codes and recovery strategies.
 
 ## Public package
 
-Current public release: `@vontaq/fs@0.2.0` / VontaqFS Desktop `0.2.0`. Wire protocol and storage/registry format remain version `1`.
+Recommended public baseline: `@vontaq/fs@0.2.1` / VontaqFS Desktop `0.2.1`.
 
 ```bash
 npm install @vontaq/fs
@@ -24,24 +25,36 @@ Public entry points:
 
 ```ts
 import { VontaqFS } from '@vontaq/fs';
-import { createFigmaConnectOptions } from '@vontaq/fs/figma';
+import {
+  createFigmaConnectOptions,
+  createFigmaMainHostAdapter,
+} from '@vontaq/fs/figma';
 ```
 
-A compatible VontaqFS Desktop runtime must be installed and running on the user's computer. Production clients use automatic discovery across the official loopback endpoint set; they should not probe arbitrary ports themselves.
+A compatible VontaqFS Desktop runtime must be installed and running on the user's computer. Production clients use automatic discovery across the official loopback endpoint set and should not probe arbitrary ports themselves.
 
-## Core model / Базовая модель
+### Release compatibility
+
+- `0.1.x` — early preview baseline.
+- `0.2.0` — integration preview; existing protocol/storage data remains compatible, but the documented Figma path did not yet cover the real Figma main sandbox end to end.
+- `0.2.1` — stabilized compatibility baseline for new Figma Plugin integrations.
+
+VontaqFS `0.2.1` keeps wire protocol version `1` and storage/registry format version `1`. Pairing identity, spaces, existing persisted files, and document binding remain compatible with the previous `0.2.0` data model.
+
+## Core model
 
 1. The application connects with a stable application identity and a client-local state store.
 2. The user approves the application in VontaqFS Desktop on first pairing.
 3. The application receives isolated spaces for files and KV data.
-4. High-level file methods automatically choose direct or streamed transport.
+4. High-level file methods automatically choose direct or streamed transfer.
 5. Native filesystem access is represented by opaque grants selected by the user; ordinary integrations do not pass absolute OS paths.
 6. Long operations support progress and cancellation.
-7. Feature availability is discoverable through `client.capabilities()`.
+7. Feature availability is discovered through `client.capabilities()`.
+8. Host-specific primitives belong in the host adapter. For Figma Plugin integrations, use `@vontaq/fs/figma` instead of recreating transport, secure-random, or binary relay logic inside the application.
 
 ## Compatibility constants
 
-The SDK exports the runtime protocol/storage limits and endpoint set, including:
+The SDK exports runtime protocol/storage limits and the official endpoint set, including:
 
 - `VONTAQ_FS_PROTOCOL_MIN` / `VONTAQ_FS_PROTOCOL_MAX`
 - `VONTAQ_FS_STORAGE_FORMAT_VERSION`
@@ -56,54 +69,67 @@ The SDK exports the runtime protocol/storage limits and endpoint set, including:
 
 See [Capabilities and Limits](Capabilities-and-Limits) for behavior and limits.
 
-### 0.2 highlights
+### 0.2.1 highlights
 
-VontaqFS 0.2 adds explicit pairing recovery, bounded multi-file reads, disposable-space clear, destination picker hints, internal native-export bookkeeping, safe tracked prune, directory-contents export, destination locking, source consistency verification, and operation-loss reporting. Existing 0.1 behavior remains the default unless a new 0.2 option is explicitly selected.
+VontaqFS `0.2.1` stabilizes host compatibility and transport/liveness behavior without changing protocol or storage formats. It adds the supported Figma Plugin main↔UI adapter, connection-owned secure randomness, portable UTF-8 handling in SDK core, parser-safe Figma usage guidance, separate discovery timeout semantics, and distinct runtime/transport error codes.
 
 ---
 
 ## RU
 
-VontaqFS — локальный desktop-runtime хранения данных для интеграций, которым нужны постоянные файлы, KV-состояние, большие бинарные payload, native import/export, snapshots и контролируемое пользователем локальное хранение без передачи произвольных путей ОС в код интеграции.
+VontaqFS — локальный desktop-runtime для хранения данных. Он предназначен для интеграций, которым нужны постоянные файлы, key/value-состояние, большие бинарные данные, native import/export, snapshots и локальное хранилище под контролем пользователя без передачи произвольных путей файловой системы ОС в код интеграции.
 
 ## С чего начать
 
 - [Быстрый старт](Getting-Started) — установка `@vontaq/fs`, подключение, первая запись и чтение.
-- [Практические сценарии](Recipes) — custom export, workspace проекта, большие файлы, presets и безопасная перезапись.
-- [Справочник API](API-Reference) — полный публичный API SDK.
-- [Интеграция с Figma](Figma-Integration) — identity plugin/widget, `clientStorage`, document binding и network access manifest.
-- [Ошибки и диагностика](Errors-and-Troubleshooting) — стабильные error codes и способы восстановления.
+- [Подключение и сопряжение](Connection-and-Pairing) — identity приложения, pairing, discovery и правила timeout/liveness.
+- [Интеграция с Figma](Figma-Integration) — поддерживаемый main↔UI adapter для Figma Plugin, безопасная энтропия, document binding и network access в manifest.
+- [Практические сценарии](Recipes) — workspace проекта, пользовательский экспорт, большие файлы, presets и безопасная перезапись.
+- [Справочник API](API-Reference) — публичный API `@vontaq/fs` и `@vontaq/fs/figma`.
+- [Ошибки и диагностика](Errors-and-Troubleshooting) — стабильные коды ошибок и правила восстановления.
 
 ## Публичный пакет
 
-Текущий публичный релиз: `@vontaq/fs@0.2.0` / VontaqFS Desktop `0.2.0`. Wire protocol и storage/registry format остаются версии `1`.
+Рекомендуемый публичный baseline: `@vontaq/fs@0.2.1` / VontaqFS Desktop `0.2.1`.
 
 ```bash
 npm install @vontaq/fs
 ```
 
-Публичные entry points:
+Публичные точки входа:
 
 ```ts
 import { VontaqFS } from '@vontaq/fs';
-import { createFigmaConnectOptions } from '@vontaq/fs/figma';
+import {
+  createFigmaConnectOptions,
+  createFigmaMainHostAdapter,
+} from '@vontaq/fs/figma';
 ```
 
-На компьютере пользователя должен быть установлен и запущен совместимый VontaqFS Desktop. Production-клиенты используют автоматическое обнаружение по официальному набору loopback endpoints; самостоятельно сканировать произвольные порты не нужно.
+На компьютере пользователя должен быть установлен и запущен совместимый VontaqFS Desktop. Production-клиенты используют автоматическое discovery по официальному набору loopback endpoints и не должны самостоятельно сканировать произвольные порты.
+
+### Совместимость версий
+
+- `0.1.x` — ранний preview-baseline.
+- `0.2.0` — integration preview; protocol/storage data совместимы с последующей версией, но документированный Figma-путь ещё не закрывал ограничения реального Figma main sandbox end to end.
+- `0.2.1` — стабилизированный compatibility baseline для новых интеграций Figma Plugin.
+
+VontaqFS `0.2.1` сохраняет wire protocol `1` и storage/registry format `1`. Pairing identity, spaces, существующие данные и document binding остаются совместимыми с моделью данных `0.2.0`.
 
 ## Базовая модель
 
-1. Приложение подключается со стабильной application identity и локальным `stateStore`.
+1. Приложение подключается со стабильной identity и локальным `ClientStateStore`.
 2. При первом pairing пользователь подтверждает приложение в VontaqFS Desktop.
-3. Приложение получает изолированные spaces для Files и KV.
-4. Высокоуровневые file-методы сами выбирают direct или streamed transport.
-5. Доступ к файловой системе ОС представлен opaque grants, выбранными пользователем; интеграция не передаёт абсолютные пути ОС.
-6. Долгие операции поддерживают progress и cancellation.
-7. Доступность optional-функций определяется через `client.capabilities()`.
+3. Приложение получает изолированные spaces для файлов и KV.
+4. Высокоуровневые файловые методы сами выбирают прямую или потоковую передачу.
+5. Доступ к файловой системе ОС представлен непрозрачными grants, выбранными пользователем; обычная интеграция не передаёт абсолютные пути ОС.
+6. Долгие операции поддерживают прогресс и отмену.
+7. Доступность опциональных функций определяется через `client.capabilities()`.
+8. Host-specific primitives должны находиться в host adapter. Для Figma Plugin используйте `@vontaq/fs/figma`, а не собственные реализации transport, secure random или binary relay внутри приложения.
 
 ## Константы совместимости
 
-SDK экспортирует protocol/storage limits и официальный endpoint set, включая:
+SDK экспортирует protocol/storage limits и официальный набор endpoints, включая:
 
 - `VONTAQ_FS_PROTOCOL_MIN` / `VONTAQ_FS_PROTOCOL_MAX`
 - `VONTAQ_FS_STORAGE_FORMAT_VERSION`
@@ -116,8 +142,8 @@ SDK экспортирует protocol/storage limits и официальный e
 - `VONTAQ_FS_MAX_BATCH_OPERATIONS`
 - `VONTAQ_FS_MAX_BATCH_PAYLOAD_BYTES`
 
-Поведение и ограничения подробно описаны в [Capabilities and Limits](Capabilities-and-Limits).
+Поведение и лимиты подробно описаны на странице [Возможности и лимиты](Capabilities-and-Limits).
 
-### Что нового в 0.2
+### Что изменилось в 0.2.1
 
-VontaqFS 0.2 добавляет явное восстановление pairing, bounded multi-file reads, очистку disposable spaces, picker hints, internal bookkeeping для native export, безопасный tracked prune, export содержимого директории, destination locking, проверку source consistency и отдельную ошибку потери tracked operation. Поведение 0.1 остаётся значением по умолчанию, пока приложение явно не включает новые 0.2 options.
+VontaqFS `0.2.1` стабилизирует host compatibility и transport/liveness без изменения protocol или storage formats. Добавлены поддерживаемый main↔UI adapter для Figma Plugin, connection-owned secure random, portable UTF-8 внутри SDK core, parser-safe рекомендации для Figma, отдельная семантика discovery timeout и более точные runtime/transport error codes.

@@ -145,19 +145,23 @@ const index = await workspace.index();
 
 ---
 
+---
+
 ## RU
 
-## Default Files API
+## Files API по умолчанию
 
-`client.files` и convenience-методы на `VontaqFS` работают с default persistent space.
+`client.files` и convenience-методы на `VontaqFS` работают с постоянным space по умолчанию.
 
 ```ts
-await client.files.writeText('/notes/a.txt', 'A');
-const info = await client.files.stat('/notes/a.txt');
-const exists = await client.files.exists('/notes/a.txt');
+await client.writeText('/notes/readme.txt', 'Hello');
+const text = await client.readText('/notes/readme.txt');
+
+await client.writeJSON('/settings.json', { theme: 'dark' });
+const settings = await client.readJSON('/settings.json');
 ```
 
-Методы `FileAPI`:
+Основные методы:
 
 - `stat(path)`
 - `exists(path)`
@@ -165,8 +169,8 @@ const exists = await client.files.exists('/notes/a.txt');
 - `readMany(paths, options?)`
 - `writeFile(path, bytes, options?)`
 - `readText(path, options?)`
-- `writeText(path, value, options?)`
-- `readJSON<T>(path, options?)`
+- `writeText(path, text, options?)`
+- `readJSON(path, options?)`
 - `writeJSON(path, value, options?)`
 - `delete(path, options?)`
 - `copy(from, to, options?)`
@@ -174,116 +178,93 @@ const exists = await client.files.exists('/notes/a.txt');
 - `createReader(path, options?)`
 - `createWriter(path, options?)`
 
-## Bounded multi-file reads
+## Ограниченное чтение нескольких файлов
 
-Если приложение заранее знает ограниченный список небольших logical paths, их можно прочитать одним capability-gated запросом:
+`readMany()` предназначен для заранее известных небольших путей:
 
 ```ts
-const report = await space.files.readMany([
-  '/index/a.json',
-  '/index/b.json',
-], { signal });
-
-for (const item of report.results) {
-  if (item.ok) {
-    console.log(item.path, item.file.etag, item.bytes);
-  } else {
-    console.warn(item.path, item.error.code);
-  }
-}
+const report = await client.files.readMany([
+  '/settings.json',
+  '/project/index.json',
+]);
 ```
 
-Каждый path имеет отдельный success/failure result. `readMany()` предназначен только для direct-small-file class и ограничен `VONTAQ_FS_READ_MANY_MAX_ITEMS`, `VONTAQ_FS_READ_MANY_MAX_ITEM_BYTES`, `VONTAQ_FS_READ_MANY_MAX_RESPONSE_BYTES`. Для больших файлов используйте обычный single-file/streaming API. Старый runtime без `bulk-read` возвращает `CAPABILITY_UNAVAILABLE`.
+Запрос ограничен экспортируемыми `VONTAQ_FS_READ_MANY_*` constants. Слишком большой элемент возвращается как per-path failure, чтобы приложение могло перейти на обычное single-file/streaming чтение.
 
 ## Условные изменения файлов
 
-`writeFile` / `writeText` / `writeJSON` поддерживают `ifMatch` с предыдущим ETag. `delete` и `move` также поддерживают `ifMatch`, когда это предусмотрено их options.
+Для optimistic concurrency используйте `etag`:
 
 ```ts
-const before = await client.files.stat('/state.json');
-if (!before) throw new Error('missing');
-
-await client.writeJSON('/state.json', nextState, {
-  ifMatch: before.etag,
+const current = await client.files.stat('/state.json');
+await client.files.writeJSON('/state.json', nextState, {
+  ifMatch: current?.etag,
 });
 ```
 
-При устаревшем состоянии SDK возвращает `CONFLICT`, а не молча перезаписывает более новую версию.
+При конфликте runtime возвращает `CONFLICT`; приложение должно перечитать актуальное состояние и выполнить merge/retry осознанно.
 
 ## Metadata файлов
 
+При записи можно указать:
+
 ```ts
-await client.writeFile('/models/item.model', bytes, {
+await client.files.writeFile('/model.bin', bytes, {
   metadata: {
-    contentType: 'application/x-example-model',
-    formatId: 'example-model',
+    contentType: 'application/octet-stream',
+    formatId: 'my-format',
     opaque: true,
   },
 });
 ```
 
-Metadata является описательной и не изменяет payload bytes.
+VontaqFS хранит bytes и presentation metadata независимо. `opaque: true` не меняет содержимое файла и не разрешает runtime интерпретировать пользовательский формат.
 
 ## KV API
 
+`client.kv` хранит JSON-compatible значения в space по умолчанию:
+
 ```ts
-await client.kv.set('project:last-opened', { id: 'abc' });
-const entry = await client.kv.get<{ id: string }>('project:last-opened');
+await client.kv.set('settings', { theme: 'dark' });
+const entry = await client.kv.get<{ theme: string }>('settings');
 ```
 
-`KeyValueEntry<T>` содержит `value`, `version`, `etag`, `updatedAtMs`. Для conditional KV writes используются `ifVersion` и/или `ifMatch`.
+Для конкурентного обновления используйте `ifVersion` или `ifMatch` из предыдущего `KeyValueEntry`.
 
 ## Spaces
 
 ```ts
 const space = await client.openSpace({
-  key: 'preview-cache',
-  storageClass: 'cache',
-  storageCategory: 'generated',
-  displayName: 'Preview Cache',
+  key: 'project-data',
+  storageClass: 'persistent',
+  storageCategory: 'user-data',
+  displayName: 'Project data',
 });
 ```
 
-Storage classes:
+Space изолирует files/KV/snapshots и имеет собственную identity.
 
-- `persistent`
-- `cache`
-- `temporary`
-
-Storage categories:
-
-- `user-data`
-- `generated`
-- `index`
-- `backup`
-- `snapshot`
-- `custom`
-
-Список доступных приложению spaces:
-
-```ts
-const spaces = await client.listSpaces();
-```
+Поддерживаемые high-level storage classes включают постоянные и disposable пространства. Для optional/newer categories проверяйте `client.capabilities()`.
 
 ### Очистка disposable spaces
 
 ```ts
-await cache.clear({ signal });
+await cacheSpace.clear();
 ```
 
-`space.clear()` разрешён только для `cache` и `temporary` spaces и очищает managed Files/KV state только в этом application-owned space. Для `persistent` вызов отклоняется. Старый runtime без `space-clear` возвращает `CAPABILITY_UNAVAILABLE`.
+`clear()` разрешён только для disposable `cache`/`temporary` spaces. SDK не позволяет случайно очистить persistent space через этот API.
 
 ## Workspace helper
 
 ```ts
-const workspace = await client.workspace('document-123', {
-  displayName: 'Document 123',
+const workspace = await client.workspace('project-123', {
+  displayName: 'Project 123',
 });
 
-await workspace.files.writeJSON('/state.json', { version: 1 });
+await workspace.files.writeJSON('/state.json', state);
 const cache = await workspace.cache();
 const generated = await workspace.generated();
 const index = await workspace.index();
 ```
 
-`workspace.persistent` — основное user-data space. Workspace — deterministic SDK layer поверх обычных categorized spaces, а не отдельная подсистема хранения.
+Workspace группирует устойчивые application-owned spaces под стабильным ключом. Используйте стабильный key, связанный с реальной identity проекта/документа, а не случайное значение на каждый запуск.

@@ -4,8 +4,10 @@
 
 ## Store one project per Figma document
 
+Assuming the Figma main host adapter has already been created and `await host.ready()` has completed:
+
 ```ts
-const binding = await bindFigmaDocument(figma);
+const binding = await bindFigmaDocument(figma, { secureRandom: host.secureRandom });
 const workspace = await client.workspace(binding.id, {
   displayName: binding.displayName,
 });
@@ -134,12 +136,16 @@ const stop = await space.watch('/project', event => {
 
 ---
 
+---
+
 ## RU
 
-## Один project workspace на документ Figma
+## Один workspace проекта на документ Figma
+
+Предполагается, что Figma main host adapter уже создан и `await host.ready()` успешно завершён:
 
 ```ts
-const binding = await bindFigmaDocument(figma);
+const binding = await bindFigmaDocument(figma, { secureRandom: host.secureRandom });
 const workspace = await client.workspace(binding.id, {
   displayName: binding.displayName,
 });
@@ -149,7 +155,9 @@ const generated = await workspace.generated();
 await generated.writeTree(renderedFiles);
 ```
 
-## Экспорт custom format
+Стабильный document binding подходит в качестве ключа workspace: после обычного restart плагина приложение получает тот же логический project scope.
+
+## Экспорт пользовательского формата
 
 ```ts
 await client.formats.register({
@@ -171,11 +179,13 @@ await client.defaultSpace.export('/exports/model.myfmt', {
 });
 ```
 
-## Эффективный повторный export generated content
+Семантикой формата управляет приложение; VontaqFS хранит и переносит bytes без изменения.
+
+## Эффективный повторный экспорт сгенерированного содержимого
 
 ```ts
 const destination = await client.destinations.create({
-  label: 'Generated output',
+  label: 'Website export',
   capability: 'write',
 });
 
@@ -186,63 +196,67 @@ await generated.export('/site', {
   conflict: 'update-changed',
   bookkeeping: 'internal',
   prune: 'tracked',
-  trackingKey: 'generated-site',
+  trackingKey: 'site-main',
   directoryLayout: 'contents',
 });
 ```
 
-## Сохранить конфигурацию export button
+`tracked` prune удаляет только stale files из того же tracking scope, если пользователь не изменил их после предыдущего export.
+
+## Сохранить конфигурацию кнопки экспорта
 
 ```ts
 const preset = await client.exportPresets.save({
   name: 'Export ZIP',
   destinationId: destination.id,
-  sourcePath: '/project',
   mode: 'archive',
+  sourcePath: '/site',
   archiveFormat: 'zip',
   conflict: 'replace',
 });
 
-// Later
 await client.defaultSpace.exportPreset(preset, {
   progress: { presentation: 'vontaqfs' },
 });
 ```
 
-## Безопасное конкурентное обновление settings
+Preset позволяет сохранить пользовательскую export-конфигурацию без хранения абсолютного пути ОС.
+
+## Безопасное конкурентное обновление настроек
 
 ```ts
 const current = await client.kv.get<Settings>('settings');
 await client.kv.set('settings', next, {
   ifVersion: current?.version,
-  ifMatch: current?.etag,
 });
 ```
 
-При `CONFLICT` перечитайте состояние и разрешите конфликт, а не перезаписывайте более новую версию.
+При `CONFLICT` перечитайте актуальное значение, выполните merge и повторите запись явно.
 
-## Трансформация большого binary без materialization целиком
+## Преобразование большого binary без полной materialization
 
 ```ts
 const reader = await client.files.createReader('/input.bin');
 const writer = await client.files.createWriter('/output.bin');
 
 try {
-  for (;;) {
+  while (true) {
     const chunk = await reader.read();
-    if (!chunk) break;
+    if (chunk.byteLength === 0) break;
     await writer.write(transform(chunk));
   }
   await writer.commit();
 } catch (error) {
-  await writer.abort();
+  await writer.abort().catch(() => {});
   throw error;
 } finally {
   await reader.close();
 }
 ```
 
-## Миграция с rollback point
+Такой flow не требует держать весь входной файл в памяти.
+
+## Миграция с точкой отката
 
 ```ts
 const snapshot = await space.snapshots.create('Before schema v2');
@@ -254,14 +268,18 @@ try {
 }
 ```
 
+Snapshot полезен перед разрушительной миграцией application-owned data.
+
 ## Безопасная реакция на изменения
 
 ```ts
 const stop = await space.watch('/project', event => {
   if (event.eventType === 'overflow-resync-required') {
-    void fullReload();
+    void reloadProjectState();
     return;
   }
   void applyEvent(event);
 });
 ```
+
+После overflow/resync интеграция должна перечитать authoritative state, а не пытаться локально восстановить пропущенный список events.

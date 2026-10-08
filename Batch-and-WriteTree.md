@@ -52,11 +52,13 @@ The SDK batches suitable small files and automatically routes large entries thro
 
 ---
 
+---
+
 ## RU
 
 ## `space.batch()`
 
-Используйте batch для ограниченной группы небольших mutations, которые должны уйти одним логическим runtime request.
+Используйте `batch()` для ограниченной группы небольших изменений, которые должны отправиться в runtime одним логическим запросом.
 
 ```ts
 const report = await client.defaultSpace.batch([
@@ -66,7 +68,7 @@ const report = await client.defaultSpace.batch([
 ]);
 ```
 
-Поддерживаемые `BatchOperation`:
+Поддерживаемые варианты `BatchOperation`:
 
 - `write-file`
 - `delete`
@@ -74,13 +76,13 @@ const report = await client.defaultSpace.batch([
 - `move`
 - `kv-set`
 
-Лимиты экспортируются как `VONTAQ_FS_MAX_BATCH_OPERATIONS` и `VONTAQ_FS_MAX_BATCH_PAYLOAD_BYTES`. Если `write-file` больше direct-transfer threshold, используйте `writeFile()` или `writeTree()`.
+Лимиты экспортируются как `VONTAQ_FS_MAX_BATCH_OPERATIONS` и `VONTAQ_FS_MAX_BATCH_PAYLOAD_BYTES`. Если `write-file` превышает порог прямой передачи, используйте `writeFile()` или `writeTree()`.
 
-`BatchReport` содержит результат каждого item. Если cancellation успела применить только ограниченный prefix, SDK выбрасывает `BATCH_CANCELLED` с completion counts.
+`BatchReport` содержит результат каждого элемента. Если отмена успела применить только ограниченный префикс операций, SDK выбрасывает `BATCH_CANCELLED` с количеством завершённых элементов.
 
 ## `space.writeTree()`
 
-Используйте `writeTree()`, когда интеграция уже имеет набор или дерево файлов:
+Используйте `writeTree()`, когда интеграция уже располагает набором или деревом файлов:
 
 ```ts
 const report = await client.defaultSpace.writeTree([
@@ -98,6 +100,6 @@ const report = await client.defaultSpace.writeTree([
 });
 ```
 
-SDK объединяет подходящие маленькие файлы в batches, а большие автоматически проводит через обычный streaming. Вызывать chunk API или писать разные code paths для маленьких/больших файлов не нужно.
+SDK объединяет подходящие небольшие файлы в batch-запросы, а крупные автоматически записывает через обычный streaming. Приложению не нужно самостоятельно проектировать chunk metadata или поддерживать отдельные code paths для маленьких и больших файлов.
 
-`continueOnError: true` позволяет продолжать следующие entries после ошибки отдельного файла. Уже успешные записи не откатываются.
+`continueOnError: true` позволяет продолжить обработку следующих элементов после ошибки отдельного файла. Уже успешно записанные файлы не откатываются.

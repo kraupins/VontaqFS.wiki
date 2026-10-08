@@ -1,4 +1,4 @@
-# Connection and Pairing / Подключение и pairing
+# Connection and Pairing / Подключение и сопряжение
 
 ## EN
 
@@ -24,11 +24,22 @@ Optional fields:
 - `pairingPollIntervalMs`;
 - `pairingTimeoutMs`;
 - `requestTimeoutMs`;
+- `discoveryTimeoutMs`;
+- `secureRandom`;
 - `retryCount`;
 - `materializationLimitBytes`;
 - `onPairingRequired`.
 
 Published integrations should use official discovery rather than `developmentEndpoint`.
+
+### Timeout semantics in 0.2.1
+
+- `discoveryTimeoutMs` bounds endpoint discovery attempts.
+- If `requestTimeoutMs` is omitted, authenticated operational requests do not receive an arbitrary wall-clock hard timeout.
+- If `requestTimeoutMs` is explicitly provided, legacy hard-timeout behavior is retained for operational requests.
+- Watch/event long polling uses its own bounded policy.
+
+Elapsed operation time alone is not proof that the runtime disconnected.
 
 ## Client identity
 
@@ -40,7 +51,7 @@ interface ClientIdentity {
 }
 ```
 
-`externalId` must be stable for the same application. Changing it creates a different VontaqFS application identity and therefore a different pairing/data boundary.
+`externalId` must remain stable for the same application. Changing it creates a different VontaqFS application identity and therefore a separate pairing/data boundary.
 
 ## Pairing lifecycle
 
@@ -65,13 +76,15 @@ await resetPairingState(stateStore);
 const client = await VontaqFS.connect({ application, stateStore, onPairingRequired });
 ```
 
-`resetPairingState(stateStore)` removes only the SDK-owned saved pairing credential. It preserves the client instance identity, application identity, spaces, grants, and application data. The next normal `connect()` follows the standard pairing approval flow.
+`resetPairingState(stateStore)` removes only the SDK-owned saved pairing credential. It preserves the client instance identity, application identity, spaces, grants, and application data. The next normal `connect()` follows the standard approval flow.
 
-Do not call this automatically after a generic connection error. Pairing reset is an explicit user recovery action.
+Do not call this automatically after a generic connection or transport error. Pairing reset is an explicit user recovery action.
 
 ## Runtime discovery
 
 Official endpoints are exported as `VONTAQ_FS_ENDPOINTS` and currently correspond to loopback ports `47833` through `47836`. The SDK handles deterministic fallback and identity verification; clients should not implement their own port scan.
+
+`RUNTIME_UNREACHABLE` means initial discovery could not find a usable runtime. For a client that was already connected, a confirmed loss of runtime reachability is reported as `RUNTIME_DISCONNECTED`.
 
 ## Status and capabilities
 
@@ -84,7 +97,7 @@ const capabilities = await client.capabilities();
 
 ## Custom transport
 
-Environments that cannot use global `fetch()` may provide `VontaqFSTransport`:
+Environments that cannot use the default transport may provide `VontaqFSTransport`:
 
 ```ts
 interface VontaqFSTransport {
@@ -92,7 +105,21 @@ interface VontaqFSTransport {
 }
 ```
 
-The transport must preserve request method, URL, headers, body, timeout semantics, and binary/text response behavior. Use the default `FetchTransport` unless the host environment requires an adapter.
+Transport implementations must preserve request method, URL, headers, body, response type, purpose, and timeout mode. Transport failures should remain distinguishable as `TRANSPORT_ERROR`, `TRANSPORT_TIMEOUT`, or `TRANSPORT_CANCELLED`; they must not be collapsed into `RUNTIME_UNREACHABLE` unless discovery itself failed.
+
+For Figma Plugin, use the official adapter from `@vontaq/fs/figma` rather than implementing a localhost transport inside Figma main.
+
+## Secure random source
+
+`VontaqFSConnectOptions.secureRandom` allows a host integration to provide a synchronous cryptographically secure random source:
+
+```ts
+interface VontaqFSSecureRandomSource {
+  getRandomValues(target: Uint8Array): Uint8Array;
+}
+```
+
+If the environment has native Web Crypto, the SDK can use it by default. If no secure source is available, the SDK fails closed; there is no weak `Math.random()` fallback.
 
 ---
 
@@ -115,16 +142,27 @@ const client = await VontaqFS.connect({
 
 Необязательные поля:
 
-- `developmentEndpoint` — override endpoint только для development/test;
+- `developmentEndpoint` — подмена endpoint только для разработки и тестов;
 - `transport` — пользовательский `VontaqFSTransport`;
 - `pairingPollIntervalMs`;
 - `pairingTimeoutMs`;
 - `requestTimeoutMs`;
+- `discoveryTimeoutMs`;
+- `secureRandom`;
 - `retryCount`;
 - `materializationLimitBytes`;
 - `onPairingRequired`.
 
 Опубликованные интеграции должны использовать официальный discovery, а не `developmentEndpoint`.
+
+### Семантика timeout в 0.2.1
+
+- `discoveryTimeoutMs` ограничивает попытки обнаружения runtime.
+- Если `requestTimeoutMs` не задан, authenticated operational requests не получают произвольный wall-clock hard timeout.
+- Если `requestTimeoutMs` задан явно, для operational requests сохраняется legacy hard-timeout behavior.
+- Watch/event long polling использует отдельную ограниченную политику.
+
+Само по себе прошедшее время не доказывает, что runtime отключился.
 
 ## Identity клиента
 
@@ -136,7 +174,7 @@ interface ClientIdentity {
 }
 ```
 
-`externalId` должен быть стабильным для одного приложения. Его изменение создаёт новую application identity VontaqFS, а значит отдельные pairing и data boundaries.
+`externalId` должен оставаться стабильным для одного приложения. Его изменение создаёт новую application identity VontaqFS, а значит отдельную границу pairing и данных.
 
 ## Жизненный цикл pairing
 
@@ -147,10 +185,10 @@ interface ClientIdentity {
 3. Runtime создаёт pairing request.
 4. `onPairingRequired` получает `{ pairingId, expiresAtMs, application }`.
 5. Пользователь разрешает или отклоняет доступ в VontaqFS Desktop.
-6. SDK сохраняет approved pairing credential в `stateStore`.
+6. SDK сохраняет подтверждённый pairing credential в `stateStore`.
 7. SDK автоматически создаёт короткоживущие runtime sessions.
 
-Если pairing отозван, SDK возвращает `AUTH_REVOKED`. Интеграция должна показать пользователю повторное подтверждение, а не молча удалять trust state или бесконечно ретраить запрос.
+Если pairing отозван, SDK возвращает `AUTH_REVOKED`. Интеграция должна предложить повторное подтверждение, а не молча удалять trust state или бесконечно повторять запросы.
 
 ## Явное восстановление pairing
 
@@ -161,13 +199,15 @@ await resetPairingState(stateStore);
 const client = await VontaqFS.connect({ application, stateStore, onPairingRequired });
 ```
 
-`resetPairingState(stateStore)` удаляет только сохранённый SDK pairing credential. Client instance identity, application identity, spaces, grants и application data сохраняются. Следующий обычный `connect()` снова проходит стандартный approval flow.
+`resetPairingState(stateStore)` удаляет только сохранённый SDK pairing credential. Identity экземпляра клиента, application identity, spaces, grants и данные приложения сохраняются. Следующий обычный `connect()` снова запускает стандартный approval flow.
 
-Не вызывайте reset автоматически после общей ошибки соединения. Это явное пользовательское действие восстановления.
+Не вызывайте reset автоматически после общей ошибки соединения или transport error. Сброс pairing — явное пользовательское действие восстановления.
 
-## Runtime discovery
+## Обнаружение runtime
 
-Официальные endpoints экспортируются как `VONTAQ_FS_ENDPOINTS` и сейчас соответствуют loopback-портам `47833`–`47836`. SDK сам выполняет deterministic fallback и identity verification; клиентам не нужно реализовывать собственный port scan.
+Официальные endpoints экспортируются как `VONTAQ_FS_ENDPOINTS` и сейчас соответствуют loopback-портам `47833`–`47836`. SDK сам выполняет deterministic fallback и identity verification; клиенту не нужно реализовывать собственное сканирование портов.
+
+`RUNTIME_UNREACHABLE` означает, что initial discovery не нашёл доступный runtime. Если клиент уже был подключён и потеря runtime подтверждена, возвращается `RUNTIME_DISCONNECTED`.
 
 ## Status и capabilities
 
@@ -176,11 +216,11 @@ const status = await client.status();
 const capabilities = await client.capabilities();
 ```
 
-`RuntimeStatus` содержит runtime version, protocol range, storage format version, status и raw capability IDs.
+`RuntimeStatus` содержит версию runtime, диапазон protocol, версию storage format, status и исходные capability IDs.
 
 ## Пользовательский transport
 
-Среды без глобального `fetch()` могут передать `VontaqFSTransport`:
+Среды, которым не подходит стандартный transport, могут передать `VontaqFSTransport`:
 
 ```ts
 interface VontaqFSTransport {
@@ -188,4 +228,18 @@ interface VontaqFSTransport {
 }
 ```
 
-Transport обязан сохранять method, URL, headers, body, timeout semantics и binary/text response behavior. Используйте стандартный `FetchTransport`, если host environment не требует адаптер.
+Transport должен сохранять method, URL, headers, body, response type, purpose и timeout mode запроса. Ошибки транспорта должны оставаться различимыми как `TRANSPORT_ERROR`, `TRANSPORT_TIMEOUT` или `TRANSPORT_CANCELLED`; нельзя превращать их в `RUNTIME_UNREACHABLE`, если discovery не доказал отсутствие runtime.
+
+Для Figma Plugin используйте официальный adapter из `@vontaq/fs/figma`, а не собственный localhost transport внутри Figma main.
+
+## Безопасный источник случайных байтов
+
+`VontaqFSConnectOptions.secureRandom` позволяет host-интеграции передать синхронный криптографически стойкий источник случайных байтов:
+
+```ts
+interface VontaqFSSecureRandomSource {
+  getRandomValues(target: Uint8Array): Uint8Array;
+}
+```
+
+Если среда предоставляет Web Crypto, SDK может использовать его по умолчанию. Если безопасного источника нет, SDK завершает операцию ошибкой. Слабого fallback через `Math.random()` нет.

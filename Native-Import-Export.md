@@ -115,64 +115,56 @@ ZIP import is defense-in-depth checked by the runtime; unsafe archive paths are 
 
 ---
 
+---
+
 ## RU
 
-Native import/export пересекает границу логического storage VontaqFS, поэтому требует filesystem access, контролируемого пользователем.
+Native import/export пересекает границу логического storage VontaqFS, поэтому доступ к файловой системе ОС всегда контролируется пользователем.
 
 ## Сохранённые directory grants
 
 ```ts
 const grant = await client.destinations.create({
-  label: 'Project folder',
+  label: 'Exports',
   capability: 'read-write',
 });
 ```
 
-Capabilities:
+Capabilities доступа:
 
 - `read`
 - `write`
 - `read-write`
 
+Интеграция получает opaque grant ID, а не абсолютный путь ОС.
+
 Предыдущий opaque destination можно передать только как initial-location hint для следующего picker:
 
 ```ts
-const nextGrant = await client.destinations.create({
-  label: 'Project folder',
-  capability: 'read-write',
-  initialDestinationId: previousGrant.id,
+const next = await client.destinations.create({
+  initialDestinationId: grant.id,
   reuseInitialIfSame: true,
+  capability: 'write',
 });
 ```
 
-`initialDestinationId` не раскрывает physical path. При `reuseInitialIfSame: true` runtime может вернуть тот же grant только если пользователь выбрал ту же canonical directory, а старый application-owned grant всё ещё активен и имеет достаточный capability. Отмена picker возвращает `USER_CANCELLED`.
-
-Состояние grant доступно через `DestinationGrant.status`: например `available`, `revoked`, `permission-lost`, `missing`, `read-only`, `needs-user-action`.
-
-Список и revoke:
-
-```ts
-const grants = await client.destinations.list();
-await client.destinations.revoke(grant.id);
-```
-
-Revoke убирает разрешение, но не удаляет внешние файлы.
+`initialDestinationId` не раскрывает physical path. При `reuseInitialIfSame: true` runtime может вернуть тот же grant только если пользователь выбрал ту же canonical directory, старый application-owned grant всё ещё активен и имеет достаточный capability. Отмена picker возвращает `USER_CANCELLED`.
 
 ## Режимы export
 
 ```ts
-await space.export(source, {
-  mode: 'file' | 'files' | 'directory' | 'archive',
-  destinationId,
-  conflict,
+await space.export('/generated', {
+  mode: 'directory',
+  destinationId: grant.id,
+  conflict: 'update-changed',
 });
 ```
 
-Если `destinationId` не передан, VontaqFS может запросить one-off destination у пользователя.
+Поддерживаются режимы `file`, `files`, `directory`, `archive`.
 
-`NativeExportReport` содержит counts added/changed/skipped/unchanged/conflicts/deleted, exported bytes, guarantee и manifest status.
+`NativeExportReport` содержит counts added/changed/skipped/unchanged/conflicts/deleted, объём exported bytes, guarantee и status manifest.
 
-### Native export 0.2 options
+### Параметры native export 0.2
 
 ```ts
 await space.export('/runs/run-123', {
@@ -186,30 +178,34 @@ await space.export('/runs/run-123', {
 });
 ```
 
-- `bookkeeping?: 'destination' | 'internal'` — default `destination`. `internal` хранит technical tracking/journal state VontaqFS вне пользовательской папки.
-- `prune?: 'none' | 'tracked'` — default `none`. `tracked` удаляет только stale paths предыдущего authoritative tracking scope, если destination file всё ещё совпадает с checksum, ранее записанным VontaqFS. User-modified и untracked files сохраняются.
+- `bookkeeping?: 'destination' | 'internal'` — по умолчанию `destination`. `internal` хранит техническое tracking/journal state VontaqFS вне пользовательской папки.
+- `prune?: 'none' | 'tracked'` — по умолчанию `none`. `tracked` удаляет только stale paths предыдущего authoritative tracking scope, если destination file всё ещё совпадает с checksum, ранее записанным VontaqFS. Изменённые пользователем и untracked files сохраняются.
 - `trackingKey?: string` — opaque application-owned tracking scope, 1–256 символов без control characters.
-- `directoryLayout?: 'preserve' | 'contents'` — default `preserve`. `contents` работает для одного directory source и экспортирует его содержимое прямо в destination root.
+- `directoryLayout?: 'preserve' | 'contents'` — по умолчанию `preserve`. `contents` работает для одного directory source и экспортирует его содержимое прямо в destination root.
 
-Native export гарантирует **file-atomic**, а не whole-directory transaction. Одновременный export в один canonical destination root возвращает `DESTINATION_BUSY`. Если source bytes изменились после выбора, но до replacement, возвращается `EXPORT_SOURCE_CHANGED`, а destination target не заменяется. Если уже запущенная tracked operation исчезла после restart/loss runtime, SDK возвращает `OPERATION_LOST`; uncertain export автоматически не повторяется.
+Native export гарантирует **file-atomic**, а не whole-directory transaction. Параллельный export в один canonical destination root возвращает `DESTINATION_BUSY`. Если source bytes изменились после выбора, но до replacement, возвращается `EXPORT_SOURCE_CHANGED`, а destination target не заменяется. Если уже запущенная tracked operation исчезла после restart/loss runtime, SDK возвращает `OPERATION_LOST`; такой неопределённый export автоматически не повторяется.
 
 ## Import через native picker
 
+В scanner-constrained Figma bundle используйте bracket syntax:
+
 ```ts
-await space.import({
+await space["import"]({
   mode: 'file',
   targetPath: '/imports',
   conflict: 'ask',
 });
 ```
 
+В обычной среде совместим и вызов `space.import(...)`.
+
 ## Import из сохранённого read-capable grant
 
 ```ts
-await space.import({
+await space["import"]({
   mode: 'files',
   sourceId: grant.id,
-  sourcePaths: ['folder/a.bin', 'folder/b.bin'],
+  sourcePaths: ['assets/a.png', 'assets/b.png'],
   targetPath: '/imports',
   conflict: 'replace',
 });
@@ -219,11 +215,11 @@ await space.import({
 
 Для `file`/`archive` import из сохранённой directory нужен ровно один `sourcePath`. Для `files` — минимум один. Directory import может импортировать весь granted root.
 
-Import conflict policies:
+Политики конфликтов import:
 
 - `replace`
 - `skip`
 - `rename`
 - `ask`
 
-ZIP import дополнительно проверяется runtime; небезопасные archive paths не извлекаются в VontaqFS.
+ZIP import дополнительно валидируется runtime; небезопасные archive paths не извлекаются в VontaqFS.

@@ -28,7 +28,7 @@ Methods:
 - `openSpace(options: OpenSpaceOptions): Promise<VontaqFSSpace>`
 - `listSpaces(): Promise<readonly SpaceInfo[]>`
 - `workspace(key, options?): Promise<VontaqFSWorkspace>`
-- `watch(path, callback, options?): Promise<Unsubscribe>` — default space
+- `watch(path, callback, options?): Promise<Unsubscribe>` — space по умолчанию
 - `close(): Promise<void>`
 - `readFile`, `writeFile`, `readText`, `writeText`, `readJSON`, `writeJSON` — convenience wrappers over default `files`
 
@@ -77,9 +77,9 @@ Methods:
 
 ### `FetchTransport`
 
-Default fetch-based implementation of `VontaqFSTransport`.
+Default fetch-based implementation of `VontaqFSTransport`. In `0.2.1`, request timing is purpose-aware: discovery and long-poll requests may use hard deadlines, while authenticated operational requests use no hard timeout when `requestTimeoutMs` is omitted.
 
-## File API
+## Files API
 
 ```ts
 interface FileAPI {
@@ -258,9 +258,23 @@ Top-level helper: `resetPairingState(stateStore): Promise<void>` — explicit re
 
 `ClientStateStore`: `get`, `set`, optional `delete`.
 
+`VontaqFSSecureRandomSource`: synchronous `getRandomValues(target: Uint8Array): Uint8Array`. The source must be cryptographically secure; no weak fallback is used.
+
 `VontaqFSTransport`: `request(VontaqFSHttpRequest)`.
 
-`VontaqFSConnectOptions`: application/state store plus discovery/transport/pairing/request/retry/materialization callbacks and limits.
+`VontaqFSHttpRequest` includes method, URL, headers, optional text/binary body, response type, `timeoutMs`, request `purpose`, and `timeoutMode`.
+
+`VontaqFSConnectOptions` includes:
+
+- `application`, `stateStore`;
+- optional `developmentEndpoint`, `transport`;
+- `pairingPollIntervalMs`, `pairingTimeoutMs`;
+- `requestTimeoutMs`, `discoveryTimeoutMs`;
+- `secureRandom`;
+- `retryCount`, `materializationLimitBytes`;
+- `onPairingRequired`.
+
+If `requestTimeoutMs` is omitted, authenticated operational requests do not use an arbitrary hard wall-clock timeout. `discoveryTimeoutMs` remains bounded for endpoint discovery.
 
 ## Figma entry point
 
@@ -269,14 +283,22 @@ From `@vontaq/fs/figma`:
 - `FigmaClientStateStore`
 - `getFigmaClientIdentity(figma, options?)`
 - `createFigmaConnectOptions(figma, options?)`
-- `bindFigmaDocument(figma)`
+- `createFigmaMainHostAdapter(options)`
+- `handleVontaqFSFigmaUiMessage(message, options)`
+- `bindFigmaDocument(figma, options?)`
 - `VONTAQ_FS_FIGMA_NETWORK_ACCESS`
 - `createVontaqFSFigmaNetworkAccess()`
+- `FigmaMainHostAdapter`
+- `FigmaMainHostAdapterOptions`
+- `FigmaUiHostOptions`
 - `FigmaClientStorageLike`
 - `FigmaDocumentNodeLike`
 - `FigmaApiLike`
 - `FigmaDocumentBinding`
+- `FigmaDocumentBindingOptions`
 - `FigmaConnectOptions`
+
+The release-gated Figma Plugin path uses `createFigmaMainHostAdapter()` in plugin main and `handleVontaqFSFigmaUiMessage()` in the UI iframe.
 
 ## Error utilities
 
@@ -294,7 +316,7 @@ The main entry point re-exports protocol types/constants including `ClientIdenti
 
 ## RU
 
-Эта страница перечисляет публичный SDK surface пакетов `@vontaq/fs` и `@vontaq/fs/figma`.
+Эта страница перечисляет публичную поверхность SDK пакетов `@vontaq/fs` и `@vontaq/fs/figma`.
 
 ## Основные классы
 
@@ -322,7 +344,7 @@ VontaqFS.connect(options: VontaqFSConnectOptions): Promise<VontaqFS>
 - `workspace(key, options?): Promise<VontaqFSWorkspace>`
 - `watch(path, callback, options?): Promise<Unsubscribe>` — default space
 - `close(): Promise<void>`
-- `readFile`, `writeFile`, `readText`, `writeText`, `readJSON`, `writeJSON` — convenience wrappers над default `files`
+- `readFile`, `writeFile`, `readText`, `writeText`, `readJSON`, `writeJSON` — удобные обёртки над `files` space по умолчанию
 
 ### `VontaqFSSpace`
 
@@ -343,7 +365,7 @@ VontaqFS.connect(options: VontaqFSConnectOptions): Promise<VontaqFS>
 - `writeTree(entries, options?): Promise<WriteTreeReport>`
 - `export(source, options): Promise<NativeExportReport>`
 - `exportPreset(preset, options?): Promise<NativeExportReport>`
-- `clear(options?): Promise<SpaceClearReport>` — только `cache` / `temporary`; persistent spaces отклоняются
+- `clear(options?): Promise<SpaceClearReport>` — только `cache` / `temporary`; постоянные spaces отклоняются
 - `import(options): Promise<NativeImportReport>`
 - `watch(path, callback, options?): Promise<Unsubscribe>`
 - `close(): Promise<void>`
@@ -369,9 +391,9 @@ VontaqFS.connect(options: VontaqFSConnectOptions): Promise<VontaqFS>
 
 ### `FetchTransport`
 
-Стандартная fetch-based реализация `VontaqFSTransport`.
+Стандартная реализация `VontaqFSTransport` на базе `fetch`. В `0.2.1` timing зависит от назначения запроса: discovery и long-poll могут иметь hard deadline, а authenticated operational requests не получают hard timeout, если `requestTimeoutMs` не задан.
 
-## File API
+## Files API
 
 ```ts
 interface FileAPI {
@@ -394,16 +416,16 @@ interface FileAPI {
 
 Options:
 
-- `FileWriteOptions`: operation options + `ifMatch`, `metadata`
-- `FileDeleteOptions`: operation options + `recursive`, `ifMatch`
-- `FileCopyOptions`: operation options + `overwrite`
-- `FileMoveOptions`: operation options + `overwrite`, `ifMatch`
+- `FileWriteOptions`: параметры операции + `ifMatch`, `metadata`
+- `FileDeleteOptions`: параметры операции + `recursive`, `ifMatch`
+- `FileCopyOptions`: параметры операции + `overwrite`
+- `FileMoveOptions`: параметры операции + `overwrite`, `ifMatch`
 
 `FileMetadataInput`: `contentType?`, `formatId?`, `opaque?`.
 
 `ReadManyReport` содержит отдельный результат для каждого path: `{ path, ok: true, bytes, file }` или `{ path, ok: false, error }`, а также completed/failed/total byte counts. API ограничен экспортируемыми `VONTAQ_FS_READ_MANY_*` constants и требует capability `bulk-read`.
 
-`FileInfo`: `path`, `version`, `etag`, `size`, `updatedAtMs` и optional metadata fields.
+`FileInfo`: `path`, `version`, `etag`, `size`, `updatedAtMs` и необязательные metadata fields.
 
 ## KV API
 
@@ -416,7 +438,7 @@ interface KeyValueAPI {
 
 `KeyValueWriteOptions`: `ifVersion?`, `ifMatch?`.
 
-## Format API
+## API форматов
 
 ```ts
 interface FormatAPI {
@@ -426,9 +448,9 @@ interface FormatAPI {
 }
 ```
 
-Descriptor input: `id`, optional `extension`, `displayName`, optional `contentType`, optional `opaque`.
+Входной descriptor содержит `id`, необязательные `extension`, `contentType`, `opaque` и обязательный `displayName`.
 
-## Destination API
+## API destinations
 
 ```ts
 interface DestinationAPI {
@@ -438,9 +460,9 @@ interface DestinationAPI {
 }
 ```
 
-`CreateDestinationOptions`: optional `label`, optional `capability: 'read' | 'write' | 'read-write'`, optional opaque `initialDestinationId`, optional `reuseInitialIfSame`. Отмена picker возвращает `USER_CANCELLED`.
+`CreateDestinationOptions`: необязательный `label`, необязательный `capability: 'read' | 'write' | 'read-write'`, необязательный opaque `initialDestinationId`, необязательный `reuseInitialIfSame`. Отмена picker возвращает `USER_CANCELLED`.
 
-## Export preset API
+## API export presets
 
 ```ts
 interface ExportPresetAPI {
@@ -452,7 +474,7 @@ interface ExportPresetAPI {
 
 `SaveExportPresetOptions`: `id?`, `name`, `destinationId`, `mode`, `conflict?`, `sourcePath`, `archiveFormat?: 'zip'`.
 
-## Snapshot API
+## API snapshots
 
 ```ts
 interface SnapshotAPI {
@@ -464,13 +486,13 @@ interface SnapshotAPI {
 }
 ```
 
-## Streaming
+## Потоковое чтение и запись
 
 `VontaqFSReader`: `streamId`, `file`, `read()`, `close()`.
 
 `VontaqFSWriter`: `streamId`, `bytesWritten`, `write(chunk)`, `commit()`, `abort()`.
 
-## Operation options
+## Параметры операций
 
 ```ts
 interface OperationOptions {
@@ -482,7 +504,7 @@ interface OperationOptions {
 }
 ```
 
-`OperationProgress` содержит ID/kind/phase/presentation/status/cancellable и optional completion, byte/item totals, throughput, ETA, result и error.
+`OperationProgress` содержит ID/kind/phase/presentation/status/cancellable и необязательные completion, byte/item totals, throughput, ETA, result и error.
 
 ## Native export
 
@@ -501,7 +523,7 @@ space.export(source: string | readonly string[], options: NativeExportOptions)
 - `prune?: 'none' | 'tracked'` (default `none`)
 - `trackingKey?: string` (opaque application-owned tracking scope)
 - `directoryLayout?: 'preserve' | 'contents'` (default `preserve`)
-- operation progress/cancellation fields
+- поля прогресса и отмены операции
 
 ## Native import
 
@@ -516,13 +538,13 @@ Options:
 - `sourcePaths?`
 - `targetPath?`
 - `conflict?: 'replace' | 'skip' | 'rename' | 'ask'`
-- operation progress/cancellation fields
+- поля прогресса и отмены операции
 
 ## Batch и writeTree
 
-`BatchOperation` variants: `write-file`, `delete`, `copy`, `move`, `kv-set`.
+Варианты `BatchOperation`: `write-file`, `delete`, `copy`, `move`, `kv-set`.
 
-`WriteTreeEntry`: `path`, `bytes`, optional `ifMatch`, optional `metadata`.
+`WriteTreeEntry`: `path`, `bytes`, необязательные `ifMatch` и `metadata`.
 
 ## Watch API
 
@@ -544,15 +566,29 @@ space.watch(path, callback, options?)
 - `runtime-shutting-down`
 - `overflow-resync-required`
 
-## Connection interfaces
+## Интерфейсы подключения
 
-Top-level helper: `resetPairingState(stateStore): Promise<void>` — явное удаление только сохранённого pairing credential; client/application identity и данные VontaqFS сохраняются.
+Top-level helper `resetPairingState(stateStore): Promise<void>` явно удаляет только сохранённый pairing credential; identity клиента/приложения и данные VontaqFS сохраняются.
 
-`ClientStateStore`: `get`, `set`, optional `delete`.
+`ClientStateStore`: `get`, `set`, необязательный `delete`.
+
+`VontaqFSSecureRandomSource`: синхронный `getRandomValues(target: Uint8Array): Uint8Array`. Источник должен быть криптографически стойким; слабый fallback не используется.
 
 `VontaqFSTransport`: `request(VontaqFSHttpRequest)`.
 
-`VontaqFSConnectOptions`: application/state store плюс discovery/transport/pairing/request/retry/materialization callbacks и limits.
+`VontaqFSHttpRequest` содержит method, URL, headers, optional text/binary body, response type, `timeoutMs`, назначение запроса (`purpose`) и `timeoutMode`.
+
+`VontaqFSConnectOptions` включает:
+
+- `application`, `stateStore`;
+- необязательные `developmentEndpoint`, `transport`;
+- `pairingPollIntervalMs`, `pairingTimeoutMs`;
+- `requestTimeoutMs`, `discoveryTimeoutMs`;
+- `secureRandom`;
+- `retryCount`, `materializationLimitBytes`;
+- `onPairingRequired`.
+
+Если `requestTimeoutMs` не задан, authenticated operational requests не получают произвольный hard wall-clock timeout. `discoveryTimeoutMs` остаётся ограниченным для поиска runtime endpoints.
 
 ## Figma entry point
 
@@ -561,16 +597,24 @@ Top-level helper: `resetPairingState(stateStore): Promise<void>` — явное 
 - `FigmaClientStateStore`
 - `getFigmaClientIdentity(figma, options?)`
 - `createFigmaConnectOptions(figma, options?)`
-- `bindFigmaDocument(figma)`
+- `createFigmaMainHostAdapter(options)`
+- `handleVontaqFSFigmaUiMessage(message, options)`
+- `bindFigmaDocument(figma, options?)`
 - `VONTAQ_FS_FIGMA_NETWORK_ACCESS`
 - `createVontaqFSFigmaNetworkAccess()`
+- `FigmaMainHostAdapter`
+- `FigmaMainHostAdapterOptions`
+- `FigmaUiHostOptions`
 - `FigmaClientStorageLike`
 - `FigmaDocumentNodeLike`
 - `FigmaApiLike`
 - `FigmaDocumentBinding`
+- `FigmaDocumentBindingOptions`
 - `FigmaConnectOptions`
 
-## Error utilities
+Release-gated Figma Plugin path использует `createFigmaMainHostAdapter()` в plugin main и `handleVontaqFSFigmaUiMessage()` в UI iframe.
+
+## Утилиты ошибок
 
 - `VontaqFSError`
 - `VontaqFSErrorCode`
@@ -578,6 +622,6 @@ Top-level helper: `resetPairingState(stateStore): Promise<void>` — явное 
 - `isVontaqFSError(value)`
 - `normalizeErrorCode(value)`
 
-## Protocol/data types
+## Protocol и типы данных
 
 Основной entry point re-export'ит protocol types/constants, включая `ClientIdentity`, `RuntimeStatus`, `SpaceInfo`, `FileInfo`, `KeyValueEntry`, format descriptors, native import/export reports, `ReadManyReport`, `SpaceClearReport`, snapshot types, batch/writeTree types, runtime event types, stream wire types, capability IDs и protocol/limit constants, включая `VONTAQ_FS_READ_MANY_MAX_ITEMS`, `VONTAQ_FS_READ_MANY_MAX_ITEM_BYTES`, `VONTAQ_FS_READ_MANY_MAX_RESPONSE_BYTES`.

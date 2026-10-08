@@ -2,17 +2,17 @@
 
 ## EN
 
-## 1. Install the SDK / Установка SDK
+## 1. Install the SDK
 
 ```bash
 npm install @vontaq/fs
 ```
 
-The package is ESM-first and includes TypeScript declarations.
+The package is ESM-first and includes TypeScript declarations. A compatible VontaqFS Desktop runtime must also be installed and running.
 
 ## 2. Provide client-local state
 
-The SDK stores its client instance identifier and pairing credential through `ClientStateStore`. This storage belongs to the integrating application; it is not VontaqFS user payload storage.
+The SDK stores its client instance identifier and pairing credential through `ClientStateStore`. This state belongs to the integrating application; it is not VontaqFS user payload storage.
 
 ```ts
 import { VontaqFS, type ClientStateStore } from '@vontaq/fs';
@@ -48,7 +48,7 @@ const client = await VontaqFS.connect({
 
 The first connection may require approval in VontaqFS Desktop. Later sessions reuse the persisted pairing credential automatically.
 
-For Figma, use `createFigmaConnectOptions()` instead of manually creating the identity/store. See [Figma Integration](Figma-Integration).
+For Figma Plugin integrations, do **not** stop at `createFigmaConnectOptions()` alone. Use the supported main↔UI host adapter from `@vontaq/fs/figma`; it provides the Figma-compatible VFS transport and secure random source. See [Figma Integration](Figma-Integration).
 
 ## 4. Write and read
 
@@ -63,7 +63,7 @@ await client.writeFile('/data.bin', new Uint8Array([1, 2, 3]));
 const bytes = await client.readFile('/data.bin');
 ```
 
-These convenience methods target the default persistent space. The same methods are available through `client.files`.
+These convenience methods target the default persistent space. The same operations are available through `client.files`.
 
 ## 5. Close when finished
 
@@ -71,7 +71,7 @@ These convenience methods target the default persistent space. The same methods 
 await client.close();
 ```
 
-Closing invalidates the current SDK connection/session state. Application data in VontaqFS remains stored.
+Closing the SDK connection does not delete spaces or application data.
 
 ## Logical paths
 
@@ -84,7 +84,7 @@ VontaqFS paths are logical absolute POSIX-style paths such as:
 
 They are **not** Windows/macOS filesystem paths. Native OS access is handled through user-selected grants and import/export APIs.
 
-## Recommended integration sequence / Рекомендуемый порядок
+## Recommended integration sequence
 
 1. connect;
 2. call `capabilities()` when optional features matter;
@@ -92,7 +92,8 @@ They are **not** Windows/macOS filesystem paths. Native OS access is handled thr
 4. use high-level Files/KV APIs first;
 5. use explicit streaming only when the application wants incremental consumption/production;
 6. use native import/export only for user-visible OS interaction;
-7. handle `VontaqFSError.code`, not message text.
+7. handle `VontaqFSError.code`, not message text;
+8. for Figma Plugin, create and initialize the official host adapter before `VontaqFS.connect()`.
 
 ---
 
@@ -104,11 +105,11 @@ They are **not** Windows/macOS filesystem paths. Native OS access is handled thr
 npm install @vontaq/fs
 ```
 
-Пакет ориентирован на ESM и включает TypeScript declarations.
+Пакет ориентирован на ESM и содержит TypeScript declarations. На компьютере также должен быть установлен и запущен совместимый VontaqFS Desktop.
 
 ## 2. Локальное состояние клиента
 
-SDK хранит идентификатор экземпляра клиента и pairing credential через `ClientStateStore`. Это хранилище принадлежит интегрирующему приложению и не является пользовательским payload-хранилищем VontaqFS.
+SDK хранит идентификатор экземпляра клиента и pairing credential через `ClientStateStore`. Это состояние принадлежит интегрирующему приложению и не является пользовательским хранилищем данных VontaqFS.
 
 ```ts
 import { VontaqFS, type ClientStateStore } from '@vontaq/fs';
@@ -144,7 +145,7 @@ const client = await VontaqFS.connect({
 
 Первое подключение может потребовать подтверждения в VontaqFS Desktop. Следующие сессии автоматически используют сохранённый pairing credential.
 
-Для Figma используйте `createFigmaConnectOptions()` вместо ручного создания identity/store. См. [Figma Integration](Figma-Integration).
+Для Figma Plugin недостаточно использовать только `createFigmaConnectOptions()`. Подключайте официальный main↔UI host adapter из `@vontaq/fs/figma`: он предоставляет совместимый с Figma transport и безопасный источник случайных байтов. Подробности: [Интеграция с Figma](Figma-Integration).
 
 ## 4. Запись и чтение
 
@@ -159,7 +160,7 @@ await client.writeFile('/data.bin', new Uint8Array([1, 2, 3]));
 const bytes = await client.readFile('/data.bin');
 ```
 
-Эти convenience-методы работают с default persistent space. Те же операции доступны через `client.files`.
+Эти convenience-методы работают с постоянным space по умолчанию. Те же операции доступны через `client.files`.
 
 ## 5. Закрытие соединения
 
@@ -167,7 +168,7 @@ const bytes = await client.readFile('/data.bin');
 await client.close();
 ```
 
-`close()` завершает текущую SDK connection/session. Данные приложения в VontaqFS остаются сохранёнными.
+Закрытие SDK-соединения не удаляет spaces или данные приложения.
 
 ## Логические пути
 
@@ -178,14 +179,15 @@ VontaqFS использует абсолютные POSIX-style логическ�
 /cache/preview.bin
 ```
 
-Это **не** Windows/macOS filesystem paths. Доступ к ОС выполняется через user-selected grants и native import/export API.
+Это **не** Windows/macOS filesystem paths. Доступ к файловой системе ОС выполняется через выбранные пользователем grants и native import/export API.
 
 ## Рекомендуемая последовательность интеграции
 
-1. `connect()`;
-2. вызвать `capabilities()`, если используются optional-функции;
-3. открыть workspace/space, если default space недостаточно;
+1. выполнить `connect()`;
+2. вызвать `capabilities()`, если используются опциональные функции;
+3. открыть workspace/space, если space по умолчанию недостаточно;
 4. сначала использовать высокоуровневые Files/KV API;
-5. использовать streaming напрямую только когда нужен incremental read/write;
+5. использовать streaming напрямую только при необходимости инкрементального чтения/записи;
 6. native import/export использовать только для пользовательского взаимодействия с ОС;
-7. обрабатывать `VontaqFSError.code`, а не текст сообщения.
+7. обрабатывать `VontaqFSError.code`, а не текст сообщения;
+8. для Figma Plugin создать и инициализировать официальный host adapter до `VontaqFS.connect()`.

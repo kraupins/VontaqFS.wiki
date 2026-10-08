@@ -92,11 +92,13 @@ Abort requests backend cancellation. The SDK does not claim an operation is canc
 
 ---
 
+---
+
 ## RU
 
 ## Автоматический streaming
 
-Высокоуровневый `writeFile()` автоматически переключается на streaming, когда payload превышает direct-transfer threshold. Для обычной записи вручную делить данные на chunks не нужно.
+Высокоуровневый `writeFile()` автоматически переключается на streaming, когда payload превышает порог прямой передачи. Для обычной записи вручную делить данные на chunks не нужно.
 
 Высокоуровневое чтение материализует результат целиком и поэтому ограничено materialization ceiling. Для больших файлов используйте `createReader()` и обрабатывайте chunks постепенно.
 
@@ -105,9 +107,9 @@ Abort requests backend cancellation. The SDK does not claim an operation is canc
 ```ts
 const reader = await client.files.createReader('/large/input.bin');
 try {
-  for (;;) {
+  while (true) {
     const chunk = await reader.read();
-    if (!chunk) break;
+    if (chunk.byteLength === 0) break;
     consume(chunk);
   }
 } finally {
@@ -115,64 +117,67 @@ try {
 }
 ```
 
-`VontaqFSReader` предоставляет `streamId`, `file`, `read()`, `close()`.
+`VontaqFSReader` предоставляет `streamId`, `file`, `read()` и `close()`.
 
 ## Writer
 
 ```ts
 const writer = await client.files.createWriter('/large/output.bin', {
-  declaredSize: totalBytes,
+  declaredSize: expectedBytes,
 });
 
 try {
-  await writer.write(chunkA);
-  await writer.write(chunkB);
-  const info = await writer.commit();
+  for (const chunk of chunks) {
+    await writer.write(chunk);
+  }
+  await writer.commit();
 } catch (error) {
-  await writer.abort();
+  await writer.abort().catch(() => {});
   throw error;
 }
 ```
 
-`VontaqFSWriter` предоставляет `streamId`, `bytesWritten`, `write`, `commit`, `abort`.
+`VontaqFSWriter` предоставляет `streamId`, `bytesWritten`, `write()`, `commit()` и `abort()`.
 
-## Progress
+В `0.2.1` streamed writes используют idempotent same-sequence retry contract runtime. При неопределённом результате transport SDK повторяет тот же stream ID, sequence и bytes; локальное состояние sequence/checksum продвигается только после подтверждённого ACK.
 
-Операции с `OperationOptions` могут сообщать progress, владельцем которого является runtime:
+## Прогресс
+
+Операции с `OperationOptions` могут сообщать прогресс:
 
 ```ts
-await client.files.writeFile('/large/data.bin', bytes, {
+await space.export('/generated', {
+  mode: 'directory',
   progress: {
     presentation: 'client',
     onProgress(progress) {
-      console.log(progress.status, progress.bytesCompleted, progress.bytesTotal);
+      renderProgress(progress);
     },
   },
 });
 ```
 
-Режимы presentation:
+`presentation`:
 
-- `silent` — UI прогресса не запрашивается;
-- `client` — UI рисует интеграция;
-- `vontaqfs` — VontaqFS может показывать progress в собственном operations window.
+- `silent` — UI прогресса не требуется;
+- `client` — прогресс отображает интеграция;
+- `vontaqfs` — прогресс может отображать системное окно VontaqFS, если capability доступна.
 
-`OperationProgress` может содержать byte/item totals, throughput, ETA, phase, status, cancellation capability, result и error.
+`OperationProgress` может содержать phase/status, byte/item totals, throughput, ETA, result/error и признак cancellable.
 
 ## Отмена
+
+Передайте `AbortSignal` через operation options:
 
 ```ts
 const controller = new AbortController();
 
-const promise = client.defaultSpace.export('/project', {
-  mode: 'archive',
-  format: 'zip',
+await space.export('/generated', {
+  mode: 'directory',
   signal: controller.signal,
-  progress: { presentation: 'vontaqfs' },
 });
-
-controller.abort();
-await promise;
 ```
 
-Abort запрашивает отмену у backend. SDK не объявляет операцию отменённой, пока runtime не подтвердит её terminal state.
+Отмена пользователя должна быть отдельным lifecycle-сигналом. Не используйте произвольный общий wall-clock timeout как замену cancellation или liveness detection.
+
+В `0.2.1`, если `requestTimeoutMs` не задан, authenticated operational requests не получают фиксированный hard deadline только из-за длительности операции.

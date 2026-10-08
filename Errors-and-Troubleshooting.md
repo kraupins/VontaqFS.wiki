@@ -18,16 +18,20 @@ try {
 }
 ```
 
-Code should branch on `error.code`, not localized/user-facing message text.
+Application logic should branch on `error.code`, not localized/user-facing message text.
 
 ## Complete exported error-code set
 
-Connection/runtime:
+Connection/runtime/transport:
 
 - `RUNTIME_UNREACHABLE`
+- `RUNTIME_DISCONNECTED`
 - `RUNTIME_STARTING`
 - `RUNTIME_STOPPED`
 - `PORT_CONFLICT`
+- `TRANSPORT_ERROR`
+- `TRANSPORT_TIMEOUT`
+- `TRANSPORT_CANCELLED`
 - `RUNTIME_IDENTITY_MISMATCH`
 - `RUNTIME_IDENTITY_AMBIGUOUS`
 - `PAIRING_RUNTIME_NOT_FOUND`
@@ -95,9 +99,24 @@ Operations/native access:
 
 The canonical list is exported as `VONTAQ_FS_ERROR_CODES`.
 
+## 0.2.1 transport/liveness distinctions
+
+Do not treat every request failure as “runtime unavailable”:
+
+- `RUNTIME_UNREACHABLE` — initial discovery could not find a usable runtime.
+- `RUNTIME_DISCONNECTED` — a previously connected client has evidence that the runtime is no longer reachable.
+- `TRANSPORT_ERROR` — the request path failed, but runtime presence has not been disproven.
+- `TRANSPORT_TIMEOUT` — an actual transport deadline fired.
+- `TRANSPORT_CANCELLED` — explicit/local cancellation or abort.
+
+Runtime-returned wire errors such as `STREAM_EXPIRED`, `AUTH_REVOKED`, or `STORAGE_UNAVAILABLE` remain authoritative and should not be remapped to generic transport errors.
+
 ## Common recovery rules
 
-- `RUNTIME_UNREACHABLE`: tell the user to start/install VontaqFS; retry with backoff rather than tight polling.
+- `RUNTIME_UNREACHABLE`: tell the user to start/install/update VontaqFS; use normal SDK discovery rather than tight polling or a single hard-coded port.
+- `RUNTIME_DISCONNECTED`: reconnect using the same application identity and state store after the runtime is available again.
+- `TRANSPORT_ERROR` / `TRANSPORT_TIMEOUT`: do not erase pairing state automatically; the request path may have failed while the runtime is healthy.
+- `TRANSPORT_CANCELLED`: treat explicit user/application cancellation separately from connectivity failures.
 - `PAIRING_REQUIRED` / `PAIRING_PENDING`: wait for Desktop approval flow.
 - `AUTH_REVOKED`: require re-approval; do not silently treat it as an arbitrary network failure.
 - `CONFLICT`: re-read latest state and resolve/merge intentionally.
@@ -107,14 +126,16 @@ The canonical list is exported as `VONTAQ_FS_ERROR_CODES`.
 - `USER_CANCELLED`: normal picker cancellation; usually end the current action without presenting a runtime failure.
 - `DESTINATION_BUSY`: another native export is using the same destination; wait/retry the user action rather than running a conflicting export.
 - `EXPORT_SOURCE_CHANGED`: regenerate/freeze the source and retry; VontaqFS did not replace the affected destination target.
-- `OPERATION_LOST`: the runtime lost a started tracked operation; treat the outcome as uncertain and do not automatically retry destructive/native export work.
+- `OPERATION_LOST`: the runtime lost a started tracked operation; treat the result as uncertain and do not automatically retry destructive/native export work.
 - `overflow-resync-required` event: re-read the affected state.
+
+For explicit pairing recovery, call `resetPairingState(stateStore)` only after the user chooses to forget/reconnect pairing. Generic transport errors are not a reason to reset pairing.
 
 ---
 
 ## RU
 
-## Обработка typed errors
+## Обработка типизированных ошибок
 
 ```ts
 import { isVontaqFSError } from '@vontaq/fs';
@@ -130,16 +151,20 @@ try {
 }
 ```
 
-Логика приложения должна ветвиться по `error.code`, а не по локализованному/user-facing тексту сообщения.
+Логика приложения должна ветвиться по `error.code`, а не по локализованному или пользовательскому тексту сообщения.
 
-## Полный набор экспортируемых error codes
+## Полный набор экспортируемых кодов ошибок
 
-Connection/runtime:
+Подключение/runtime/transport:
 
 - `RUNTIME_UNREACHABLE`
+- `RUNTIME_DISCONNECTED`
 - `RUNTIME_STARTING`
 - `RUNTIME_STOPPED`
 - `PORT_CONFLICT`
+- `TRANSPORT_ERROR`
+- `TRANSPORT_TIMEOUT`
+- `TRANSPORT_CANCELLED`
 - `RUNTIME_IDENTITY_MISMATCH`
 - `RUNTIME_IDENTITY_AMBIGUOUS`
 - `PAIRING_RUNTIME_NOT_FOUND`
@@ -148,7 +173,7 @@ Connection/runtime:
 - `RUNTIME_SHUTTING_DOWN`
 - `CAPABILITY_UNAVAILABLE`
 
-Pairing/auth:
+Pairing и авторизация:
 
 - `PAIRING_REQUIRED`
 - `PAIRING_PENDING`
@@ -158,7 +183,7 @@ Pairing/auth:
 - `AUTH_REVOKED`
 - `PERMISSION_DENIED`
 
-Storage/path/concurrency:
+Хранилище/пути/конкурентный доступ:
 
 - `SPACE_NOT_FOUND`
 - `PATH_INVALID`
@@ -175,14 +200,14 @@ Storage/path/concurrency:
 - `STORAGE_UNAVAILABLE`
 - `STORAGE_CORRUPT`
 
-Streams:
+Потоки:
 
 - `STREAM_NOT_FOUND`
 - `STREAM_SEQUENCE_INVALID`
 - `STREAM_CHECKSUM_MISMATCH`
 - `STREAM_EXPIRED`
 
-Operations/native access:
+Операции и native access:
 
 - `OPERATION_NOT_FOUND`
 - `OPERATION_LOST`
@@ -207,17 +232,34 @@ Operations/native access:
 
 Канонический список экспортируется как `VONTAQ_FS_ERROR_CODES`.
 
+## Разделение transport/liveness ошибок в 0.2.1
+
+Не следует превращать любую ошибку запроса в «runtime недоступен»:
+
+- `RUNTIME_UNREACHABLE` — initial discovery не нашёл доступный runtime.
+- `RUNTIME_DISCONNECTED` — для уже подключённого клиента подтверждено, что runtime больше недоступен.
+- `TRANSPORT_ERROR` — сломался путь запроса, но отсутствие runtime не доказано.
+- `TRANSPORT_TIMEOUT` — действительно сработал transport deadline.
+- `TRANSPORT_CANCELLED` — явная локальная отмена или abort.
+
+Ошибки, возвращённые самим runtime, например `STREAM_EXPIRED`, `AUTH_REVOKED` или `STORAGE_UNAVAILABLE`, остаются authoritative и не должны переклассифицироваться в generic transport errors.
+
 ## Типовые правила восстановления
 
-- `RUNTIME_UNREACHABLE`: попросить пользователя установить/запустить VontaqFS; retry с backoff, а не tight polling.
+- `RUNTIME_UNREACHABLE`: предложить пользователю установить/запустить/обновить VontaqFS; использовать обычный SDK discovery, а не tight polling или один hard-coded port.
+- `RUNTIME_DISCONNECTED`: после возвращения runtime подключиться заново с той же application identity и `stateStore`.
+- `TRANSPORT_ERROR` / `TRANSPORT_TIMEOUT`: не удалять pairing state автоматически; мог сломаться только путь запроса.
+- `TRANSPORT_CANCELLED`: отличать явную пользовательскую/локальную отмену от connectivity failure.
 - `PAIRING_REQUIRED` / `PAIRING_PENDING`: дождаться подтверждения в Desktop.
 - `AUTH_REVOKED`: запросить повторное разрешение; не трактовать как обычную сетевую ошибку.
-- `CONFLICT`: перечитать актуальное состояние и явно merge/resolve.
-- `MATERIALIZATION_LIMIT`: перейти на `createReader()`, а не бесконтрольно увеличивать память.
-- `DESTINATION_GRANT_REVOKED` / `DESTINATION_UNAVAILABLE`: попросить пользователя заново выбрать/разрешить destination.
-- `CAPABILITY_UNAVAILABLE`: обновить runtime или не использовать optional feature; поддержку нельзя определять только по строке версии.
-- `USER_CANCELLED`: нормальная отмена picker; обычно нужно просто завершить текущую action без runtime error.
-- `DESTINATION_BUSY`: другой native export уже использует тот же destination; дождитесь/повторите действие вместо конкурентного export.
-- `EXPORT_SOURCE_CHANGED`: заново подготовьте/freeze source и повторите; VontaqFS не заменил затронутый destination target.
-- `OPERATION_LOST`: runtime потерял уже запущенную tracked operation; outcome считается uncertain, поэтому destructive/native export нельзя автоматически повторять.
+- `CONFLICT`: перечитать актуальное состояние и явно выполнить merge/resolve.
+- `MATERIALIZATION_LIMIT`: перейти на `createReader()`, а не бесконтрольно увеличивать объём памяти.
+- `DESTINATION_GRANT_REVOKED` / `DESTINATION_UNAVAILABLE`: попросить пользователя заново выбрать или разрешить destination.
+- `CAPABILITY_UNAVAILABLE`: обновить runtime или отказаться от опциональной функции; поддержку нельзя определять только по строке версии.
+- `USER_CANCELLED`: нормальная отмена picker; обычно достаточно завершить текущее действие без показа runtime error.
+- `DESTINATION_BUSY`: другой native export уже использует тот же destination; дождаться его завершения и повторить пользовательское действие.
+- `EXPORT_SOURCE_CHANGED`: заново подготовить/freeze source и повторить; VontaqFS не заменил затронутый destination target.
+- `OPERATION_LOST`: runtime потерял уже запущенную tracked operation; результат считается неопределённым, поэтому destructive/native export нельзя автоматически повторять.
 - event `overflow-resync-required`: полностью перечитать затронутое состояние.
+
+Для явного восстановления pairing вызывайте `resetPairingState(stateStore)` только после пользовательского действия forget/reconnect. Обычная transport error не является причиной сбрасывать pairing.
