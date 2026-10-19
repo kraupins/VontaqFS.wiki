@@ -1,6 +1,6 @@
 # PUT/POST Stream Transport & Recovery — 0.2.3 / Передача PUT/POST и восстановление
 
-VontaqFS 0.2.3 provides per-connection, Runtime-authorized binary PUT or POST stream uploads through the public `@vontaq/fs` SDK. This feature is available to integrations built by independent developers; it does not require a particular host application.
+VontaqFS 0.2.4 supports per-connection, Runtime-authorized binary PUT or POST stream uploads through the public `@vontaq/fs` SDK (introduced in 0.2.3). This feature is available to integrations built by independent developers; it does not require a particular host application.
 
 ## English
 
@@ -14,7 +14,7 @@ VontaqFS 0.2.3 provides per-connection, Runtime-authorized binary PUT or POST st
 
 ### Versions and compatibility
 
-| Component | Release | Function |
+| Component | Minimum compatible release | Function |
 | --- | --- | --- |
 | VontaqFS Runtime / Desktop | `0.2.3` | Authorizes and persists selected stream method and outcomes |
 | Public `@vontaq/fs` SDK | `0.2.3` | Uses the selected method; verifies ACKs and reconciles outcomes |
@@ -70,7 +70,7 @@ The maximum chunk payload is 512 KiB, the SDK target is 256 KiB, and the maximum
 ### Upgrade and security
 
 1. Before upgrading, create and securely store a backup of the private SQLite registry. Registry schema v2 is **not readable by older Runtime versions**. A downgrade requires restoring a compatible backup alongside the older binary, not editing the schema number.
-2. Update Runtime/Desktop and SDK to version `0.2.3`. Explicitly reauthorize an existing pairing if you want to grant POST support.
+2. Update Runtime/Desktop and SDK to current version `0.2.4` (PUT/POST support was introduced in `0.2.3`). Explicitly reauthorize an existing pairing if you want to grant POST support.
 3. Always obey your organization’s permitted network methods. POST is not an authorization bypass; application pairing and space permissions still apply.
 4. Revoking a connection removes future access, but does not undo already committed application data.
 
@@ -88,7 +88,7 @@ The maximum chunk payload is 512 KiB, the SDK target is 256 KiB, and the maximum
 
 ### Совместимость
 
-Runtime/Desktop и публичный SDK `@vontaq/fs` версии **0.2.3** реализуют новый потоковый контракт. HTTP protocol остаётся v1 с согласованием `chunk-upload-post` и `stream-status`. Переносимый Storage Format остаётся v1; внутренний SQLite registry обновлён до schema v2. Отсутствующие возможности вызывают явную ошибку, а не скрытое переключение метода.
+Runtime/Desktop и публичный SDK `@vontaq/fs` версии **0.2.4** поддерживают потоковый контракт, впервые реализованный в 0.2.3. HTTP protocol остаётся v1 с согласованием `chunk-upload-post` и `stream-status`. Переносимый Storage Format остаётся v1; внутренний SQLite registry обновлён до schema v2. Отсутствующие возможности вызывают явную ошибку, а не скрытое переключение метода.
 
 ### Восстановление
 
@@ -101,7 +101,7 @@ Runtime/Desktop и публичный SDK `@vontaq/fs` версии **0.2.3** р
 ### Обновление и безопасность
 
 1. **Сделайте резервную копию SQLite registry до обновления.** Старый Runtime не читает schema v2. Для отката необходимы ранее сохранённая совместимая registry и соответствующая версия Runtime; менять номер schema вручную нельзя.
-2. Обновите Runtime/Desktop и SDK до `0.2.3`. Чтобы разрешить POST существующему подключению, выполните явную повторную авторизацию.
+2. Обновите Runtime/Desktop и SDK до актуальной версии `0.2.4` (PUT/POST впервые появился в `0.2.3`). Чтобы разрешить POST существующему подключению, выполните явную повторную авторизацию.
 3. Соблюдайте требования организации к HTTP-методам. POST не обходит ограничения сети, pairing или права доступа к space.
 4. Отзыв доступа запрещает будущие операции, но не отменяет уже сохранённые данные.
 

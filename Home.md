@@ -15,7 +15,7 @@ VontaqFS is a local-first desktop storage runtime for integrations that need per
 
 ## Public package
 
-Current **published release**: `@vontaq/fs@0.2.3` / VontaqFS Runtime and Desktop `0.2.3`. See [Release 0.2.3](Release-0.2.3). Source version `0.2.4` is not published yet; its Desktop deletion features must not be assumed present in 0.2.3.
+Current **published release**: `@vontaq/fs@0.2.4` / VontaqFS Runtime and Desktop `0.2.4`. See [Release 0.2.4](Release-0.2.4) for the latest changes.
 
 ```bash
 npm install @vontaq/fs
@@ -35,12 +35,13 @@ A compatible VontaqFS Desktop runtime must be installed and running on the user'
 
 ### Release compatibility
 
+- `0.2.4` — bounded SDK streaming, per-stream Runtime synchronization and read-path improvements; Desktop storage/application deletion (with `DELETE` confirmation); see [Release 0.2.4](Release-0.2.4).
 - `0.2.3` — authorized PUT/POST stream transport and status-based recovery; see [PUT/POST Transport & Recovery](PUT-POST-Transport-and-Recovery).
 - `0.1.x` — early preview baseline.
 - `0.2.0` — integration preview; existing protocol/storage data remains compatible, but the documented Figma path did not yet cover the real Figma main sandbox end to end.
 - `0.2.1` — stabilized compatibility baseline for new Figma Plugin integrations.
 
-In `0.2.3`, the wire protocol and portable storage format remain v1; the private SQLite registry advances to schema v2 (backup required before upgrade). Existing application files and spaces remain compatible.
+In current release `0.2.4`, the wire protocol and portable storage format remain v1; the private SQLite registry uses schema v2 (introduced in 0.2.3, with backup required for downgrades). Existing application files and spaces remain compatible.
 
 ## Core model
 
@@ -91,7 +92,7 @@ VontaqFS — локальный desktop-runtime для хранения данн
 
 ## Публичный пакет
 
-Текущая **опубликованная версия**: `@vontaq/fs@0.2.3` / VontaqFS Runtime и Desktop `0.2.3`. Исходная версия `0.2.4` пока не опубликована; новые возможности удаления Desktop отсутствуют в релизе 0.2.3.
+Текущая **опубликованная версия**: `@vontaq/fs@0.2.4` / VontaqFS Runtime и Desktop `0.2.4`. Актуальные изменения — в [Release 0.2.4](Release-0.2.4).
 
 ```bash
 npm install @vontaq/fs
@@ -111,12 +112,13 @@ import {
 
 ### Совместимость версий
 
+- `0.2.4` — потоковая передача SDK с ограниченным буфером, отдельные блокировки потоков и улучшенное чтение Runtime, удаление хранилищ и приложений в Desktop с `DELETE`; см. [Release 0.2.4](Release-0.2.4).
 - `0.2.3` — авторизованный PUT/POST streaming и восстановление через статус; внутренняя SQLite registry schema v2.
 - `0.1.x` — ранний preview-baseline.
 - `0.2.0` — integration preview; protocol/storage data совместимы с последующей версией, но документированный Figma-путь ещё не закрывал ограничения реального Figma main sandbox end to end.
 - `0.2.1` — стабилизированный compatibility baseline для новых интеграций Figma Plugin.
 
-В `0.2.3` HTTP protocol и переносимый Storage Format остаются v1, а внутренняя SQLite registry обновляется до schema v2 (перед обновлением требуется резервная копия). Существующие файлы и spaces приложений остаются совместимыми.
+В текущем релизе `0.2.4` HTTP protocol и переносимый Storage Format остаются v1, внутренняя SQLite registry использует schema v2 (введённую в 0.2.3; для отката нужна совместимая резервная копия). Существующие файлы и spaces приложений остаются совместимыми.
 
 ## Базовая модель
 

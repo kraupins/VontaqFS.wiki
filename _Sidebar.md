@@ -1,6 +1,7 @@
 ### VontaqFS Developer Wiki · EN | RU
 
 - [Home / Главная](Home)
+- [Release 0.2.4 / Релиз 0.2.4](Release-0.2.4)
 - [Release 0.2.3 / Релиз 0.2.3](Release-0.2.3)
 - [PUT/POST & Recovery / Транспорт и восстановление](PUT-POST-Transport-and-Recovery)
 - [Getting Started / Быстрый старт](Getting-Started)

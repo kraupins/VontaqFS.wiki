@@ -74,7 +74,7 @@ These convenience methods target the default persistent space. The same operatio
 await client.close();
 ```
 
-Closing the SDK connection does not delete spaces or application data. Revoking a pairing also leaves managed data intact. The **unpublished 0.2.4 Desktop source candidate** adds a separate `DELETE`-confirmed operation for permanently removing an application and its VontaqFS-managed spaces; it does not uninstall the external plugin or delete previously exported OS files.
+Closing the SDK connection does not delete spaces or application data. Revoking a pairing also leaves managed data intact. **Desktop 0.2.4** includes a separate `DELETE`-confirmed operation for permanently removing an application and its VontaqFS-managed spaces; it does not uninstall the external plugin or delete previously exported OS files.
 
 ## Logical paths
 
@@ -171,7 +171,7 @@ const bytes = await client.readFile('/data.bin');
 await client.close();
 ```
 
-Закрытие SDK-соединения и отзыв pairing не удаляют spaces или данные приложения. В **неопубликованном исходном кандидате Desktop 0.2.4** добавлено отдельное удаление приложения с управляемыми хранилищами после ввода `DELETE`; это не деинсталляция внешнего плагина и не удаление ранее экспортированных файлов ОС.
+Закрытие SDK-соединения и отзыв pairing не удаляют spaces или данные приложения. В **Desktop 0.2.4** предусмотрено отдельное удаление приложения с управляемыми хранилищами после ввода `DELETE`; это не деинсталляция внешнего плагина и не удаление ранее экспортированных файлов ОС.
 
 ## Логические пути
 

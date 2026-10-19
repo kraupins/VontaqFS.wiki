@@ -131,7 +131,7 @@ await cache.clear({ signal });
 
 `space.clear()` is available only for `cache` and `temporary` spaces. It clears managed Files/KV state in that application-owned space. Calling it on a `persistent` space is rejected. Older runtimes without `space-clear` return `CAPABILITY_UNAVAILABLE`.
 
-**Separate Desktop administration (unpublished 0.2.4 source candidate):** The user can delete any managed space via Desktop → Applications, or permanently remove an application record with all its VontaqFS-managed spaces and pairings. Both destructive actions require entering `DELETE` and cannot proceed with active/unresolved streams; application removal also requires disconnecting active sessions. They do not uninstall an external plugin or delete files previously exported outside VontaqFS. This functionality is not an SDK `space.clear()` replacement and is not part of the published 0.2.3 release.
+**Separate Desktop administration (since 0.2.4):** The user can delete any managed space via Desktop → Applications, or permanently remove an application record with all its VontaqFS-managed spaces and pairings. Both destructive actions require entering `DELETE` and cannot proceed with active/unresolved streams; application removal also requires disconnecting active sessions. They do not uninstall an external plugin or delete files previously exported outside VontaqFS. This functionality is not an SDK `space.clear()` replacement.
 
 ## Workspace helper
 
@@ -259,7 +259,7 @@ await cacheSpace.clear();
 
 `clear()` разрешён только для disposable `cache`/`temporary` spaces. SDK не позволяет случайно очистить persistent space через этот API.
 
-**Отдельные операции Desktop (неопубликованный исходный кандидат 0.2.4):** пользователь может удалить любое управляемое хранилище через Desktop → Applications либо полностью удалить запись приложения вместе с его хранилищами и pairing. Обе опасные операции требуют ввода `DELETE` и недоступны при активных/незавершённых потоках; для удаления приложения нужно также отключить активные сессии. Внешний плагин не деинсталлируется, ранее экспортированные файлы ОС не удаляются. Это не замена SDK `space.clear()`; в опубликованном релизе 0.2.3 этих действий нет.
+**Отдельные операции Desktop (начиная с 0.2.4):** пользователь может удалить любое управляемое хранилище через Desktop → Applications либо полностью удалить запись приложения вместе с его хранилищами и pairing. Обе опасные операции требуют ввода `DELETE` и недоступны при активных/незавершённых потоках; для удаления приложения нужно также отключить активные сессии. Внешний плагин не деинсталлируется, ранее экспортированные файлы ОС не удаляются. Это не замена SDK `space.clear()`.
 
 ## Workspace helper
 
