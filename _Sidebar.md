@@ -1,6 +1,8 @@
 ### VontaqFS Developer Wiki · EN | RU
 
 - [Home / Главная](Home)
+- [Release 0.2.3 / Релиз 0.2.3](Release-0.2.3)
+- [PUT/POST & Recovery / Транспорт и восстановление](PUT-POST-Transport-and-Recovery)
 - [Getting Started / Быстрый старт](Getting-Started)
 - [Connection & Pairing / Подключение и сопряжение](Connection-and-Pairing)
 - [Files, KV & Spaces / Файлы, KV и spaces](Files-KV-and-Spaces)

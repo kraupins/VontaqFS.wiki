@@ -1,5 +1,8 @@
 # Figma Integration / Интеграция с Figma
 
+> **VontaqFS 0.2.3 / Релиз 0.2.3:** Binary PUT/POST streaming and status-based recovery require matching Runtime/Desktop/SDK `0.2.3`. Previously approved pairings remain PUT-only until reauthorization. [Transport & Recovery](PUT-POST-Transport-and-Recovery) explains permissions and registry v2 migration.
+
+
 ## EN
 
 `@vontaq/fs/figma` contains the supported host integration for Figma **Plugin** main code. The production path in `0.2.1` is main↔UI: Figma main owns document access, while the hidden UI iframe provides browser `fetch()` and Web Crypto.

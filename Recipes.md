@@ -1,5 +1,8 @@
 # Recipes / Практические сценарии
 
+> **VontaqFS 0.2.3 / Релиз 0.2.3:** Binary PUT/POST streaming and status-based recovery require matching Runtime/Desktop/SDK `0.2.3`. Previously approved pairings remain PUT-only until reauthorization. [Transport & Recovery](PUT-POST-Transport-and-Recovery) explains permissions and registry v2 migration.
+
+
 ## EN
 
 ## Store one project per Figma document

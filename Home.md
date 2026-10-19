@@ -15,7 +15,7 @@ VontaqFS is a local-first desktop storage runtime for integrations that need per
 
 ## Public package
 
-Recommended public baseline: `@vontaq/fs@0.2.1` / VontaqFS Desktop `0.2.1`.
+Current **release**: `@vontaq/fs@0.2.3` / VontaqFS Runtime and Desktop `0.2.3`. See [Release 0.2.3](Release-0.2.3).
 
 ```bash
 npm install @vontaq/fs
@@ -35,11 +35,12 @@ A compatible VontaqFS Desktop runtime must be installed and running on the user'
 
 ### Release compatibility
 
+- `0.2.3` — authorized PUT/POST stream transport and status-based recovery; see [PUT/POST Transport & Recovery](PUT-POST-Transport-and-Recovery).
 - `0.1.x` — early preview baseline.
 - `0.2.0` — integration preview; existing protocol/storage data remains compatible, but the documented Figma path did not yet cover the real Figma main sandbox end to end.
 - `0.2.1` — stabilized compatibility baseline for new Figma Plugin integrations.
 
-VontaqFS `0.2.1` keeps wire protocol version `1` and storage/registry format version `1`. Pairing identity, spaces, existing persisted files, and document binding remain compatible with the previous `0.2.0` data model.
+In `0.2.3`, the wire protocol and portable storage format remain v1; the private SQLite registry advances to schema v2 (backup required before upgrade). Existing application files and spaces remain compatible.
 
 ## Core model
 
@@ -90,7 +91,7 @@ VontaqFS — локальный desktop-runtime для хранения данн
 
 ## Публичный пакет
 
-Рекомендуемый публичный baseline: `@vontaq/fs@0.2.1` / VontaqFS Desktop `0.2.1`.
+Текущая публичная версия: `@vontaq/fs@0.2.3` / VontaqFS Runtime и Desktop `0.2.3`.
 
 ```bash
 npm install @vontaq/fs
@@ -110,11 +111,12 @@ import {
 
 ### Совместимость версий
 
+- `0.2.3` — авторизованный PUT/POST streaming и восстановление через статус; внутренняя SQLite registry schema v2.
 - `0.1.x` — ранний preview-baseline.
 - `0.2.0` — integration preview; protocol/storage data совместимы с последующей версией, но документированный Figma-путь ещё не закрывал ограничения реального Figma main sandbox end to end.
 - `0.2.1` — стабилизированный compatibility baseline для новых интеграций Figma Plugin.
 
-VontaqFS `0.2.1` сохраняет wire protocol `1` и storage/registry format `1`. Pairing identity, spaces, существующие данные и document binding остаются совместимыми с моделью данных `0.2.0`.
+В `0.2.3` HTTP protocol и переносимый Storage Format остаются v1, а внутренняя SQLite registry обновляется до schema v2 (перед обновлением требуется резервная копия). Существующие файлы и spaces приложений остаются совместимыми.
 
 ## Базовая модель
 
@@ -147,3 +149,5 @@ SDK экспортирует protocol/storage limits и официальный �
 ### Что изменилось в 0.2.1
 
 VontaqFS `0.2.1` стабилизирует host compatibility и transport/liveness без изменения protocol или storage formats. Добавлены поддерживаемый main↔UI adapter для Figma Plugin, connection-owned secure random, portable UTF-8 внутри SDK core, parser-safe рекомендации для Figma, отдельная семантика discovery timeout и более точные runtime/transport error codes.
+
+> **Wiki publication:** Wiki is a separate GitHub repository. In the distribution archive, `PUBLISH_WIKI.cmd` publishes only this Wiki; application and npm releases are handled separately.
