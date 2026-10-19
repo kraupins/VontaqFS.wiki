@@ -1,6 +1,6 @@
 # Capabilities and Limits / Возможности и лимиты
 
-> **VontaqFS 0.2.3 / Релиз 0.2.3:** Binary PUT/POST streaming and status-based recovery require matching Runtime/Desktop/SDK `0.2.3`. Previously approved pairings remain PUT-only until reauthorization. [Transport & Recovery](PUT-POST-Transport-and-Recovery) explains permissions and registry v2 migration.
+> **Since VontaqFS 0.2.3 / Начиная с 0.2.3:** Authorized binary PUT/POST streaming and status-based recovery require compatible Runtime/Desktop/SDK versions (0.2.3 or newer). Previously approved pairings remain PUT-only until reauthorization. [Transport & Recovery](PUT-POST-Transport-and-Recovery) explains permissions and registry v2 migration.
 
 
 ## EN
@@ -84,7 +84,7 @@ import {
 
 The SDK performs compatibility checks during connection. A mismatched runtime surfaces `PROTOCOL_INCOMPATIBLE`.
 
-VontaqFS `0.2.1` keeps wire protocol version `1` and storage/registry format version `1`. Existing `0.1.x`/`0.2.0` persisted data remains compatible. When `0.2.x` SDK connects to an older compatible runtime, newer optional calls must be capability-detected and fail explicitly with `CAPABILITY_UNAVAILABLE` when unsupported.
+In `0.2.1`, the wire protocol, portable storage format and private registry schema were all v1. **Starting in 0.2.3**, the wire protocol and portable storage format remain v1, but the **private SQLite registry schema is v2**; back up the registry before upgrading, and do not downgrade a v2 registry into an older Runtime without restoring a compatible backup. Application file payloads remain compatible. When an SDK connects to an older compatible Runtime, newer optional calls must be capability-detected and fail explicitly with `CAPABILITY_UNAVAILABLE` when unsupported.
 
 ---
 
@@ -169,4 +169,4 @@ import {
 
 SDK проверяет совместимость во время подключения. Несовместимый runtime возвращает `PROTOCOL_INCOMPATIBLE`.
 
-VontaqFS `0.2.1` сохраняет wire protocol `1` и storage/registry format `1`. Persisted data версий `0.1.x`/`0.2.0` остаются совместимыми. Если SDK `0.2.x` подключается к старому совместимому runtime, новые опциональные вызовы нужно проверять через capabilities; неподдерживаемый вызов явно возвращает `CAPABILITY_UNAVAILABLE`.
+В `0.2.1` HTTP protocol, переносимый Storage Format и внутренняя registry schema имели версию 1. **Начиная с 0.2.3**, HTTP protocol и переносимый Storage Format остаются v1, но **внутренняя SQLite registry имеет schema v2**. Перед обновлением сохраните резервную копию registry; для отката к старому Runtime потребуется восстановить совместимую registry. Данные файлов приложений совместимы. Новые опциональные вызовы к старому совместимому Runtime нужно проверять через capabilities; неподдерживаемые методы явно возвращают `CAPABILITY_UNAVAILABLE`.

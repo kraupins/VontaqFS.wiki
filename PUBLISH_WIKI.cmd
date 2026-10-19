@@ -18,7 +18,7 @@ if errorlevel 1 goto :failed
 git diff --cached --quiet
 if errorlevel 2 goto :failed
 if errorlevel 1 (
-  git commit -m "docs: update public Wiki for VontaqFS 0.2.3"
+  git commit -m "docs: update VontaqFS developer Wiki"
   if errorlevel 1 goto :failed
 ) else (
   echo No new Wiki changes to commit.

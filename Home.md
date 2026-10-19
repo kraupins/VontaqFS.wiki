@@ -15,7 +15,7 @@ VontaqFS is a local-first desktop storage runtime for integrations that need per
 
 ## Public package
 
-Current **release**: `@vontaq/fs@0.2.3` / VontaqFS Runtime and Desktop `0.2.3`. See [Release 0.2.3](Release-0.2.3).
+Current **published release**: `@vontaq/fs@0.2.3` / VontaqFS Runtime and Desktop `0.2.3`. See [Release 0.2.3](Release-0.2.3). Source version `0.2.4` is not published yet; its Desktop deletion features must not be assumed present in 0.2.3.
 
 ```bash
 npm install @vontaq/fs
@@ -91,7 +91,7 @@ VontaqFS — локальный desktop-runtime для хранения данн
 
 ## Публичный пакет
 
-Текущая публичная версия: `@vontaq/fs@0.2.3` / VontaqFS Runtime и Desktop `0.2.3`.
+Текущая **опубликованная версия**: `@vontaq/fs@0.2.3` / VontaqFS Runtime и Desktop `0.2.3`. Исходная версия `0.2.4` пока не опубликована; новые возможности удаления Desktop отсутствуют в релизе 0.2.3.
 
 ```bash
 npm install @vontaq/fs
