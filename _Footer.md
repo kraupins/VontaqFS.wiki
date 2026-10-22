@@ -1,1 +1,1 @@
-VontaqFS developer documentation · EN | RU · Current published SDK: `@vontaq/fs@0.2.4` · Protocol v1 · Storage format v1
+VontaqFS · Desktop 0.2.6 · SDK `@vontaq/fs@0.2.5` · Protocol v1 · [EN](Home) | [RU](Home-RU)
